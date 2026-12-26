@@ -49,9 +49,14 @@ class Game(ctx: Context) {
     fun bank(o: Options = options) = if (o.mode == Mode.PARCHE) parche else datos
     fun available(o: Options = options) = bank(o).count { o.allows(it) }
 
+    fun isTaken(name: String) = options.players.any { it.equals(name.trim(), ignoreCase = true) }
+
+    /** ¿Lo que está escrito se puede agregar como jugador? */
+    fun canAdd(name: String) = name.isNotBlank() && options.players.size < Options.MAX_PLAYERS && !isTaken(name)
+
     fun addPlayer(name: String): Boolean {
+        if (!canAdd(name)) return false
         val n = name.trim().take(14)
-        if (n.isEmpty() || options.players.size >= Options.MAX_PLAYERS || options.players.any { it.equals(n, ignoreCase = true) }) return false
         options = options.copy(players = options.players + n)
         return true
     }
@@ -95,9 +100,9 @@ class Game(ctx: Context) {
 
     // ---------- partida guardada ----------
 
-    val canResume get() = match?.over == false
+    val canResume get() = match != null
 
-    fun resume() { screen = Screen.QUESTION; tick++ }
+    fun resume() { screen = if (match?.over == true) Screen.END else Screen.QUESTION; tick++ }
 
     /** Guarda las rondas terminadas. Una pregunta a medias vuelve a empezar, para no guardar respuestas secretas. */
     fun saveState() {
@@ -119,7 +124,7 @@ class Game(ctx: Context) {
             for (i in 0 until h.length()) h.getJSONObject(i).let { r ->
                 m.history += Round(m.questions[i], r.getInt("real"), m.max, ints(r.getJSONArray("g")), ints(r.getJSONArray("p")), r.getBoolean("x2"))
             }
-            if (!m.over) match = m
+            match = m   // también si ya terminó: así no se pierde el resultado si se cerró la app antes de verlo
         }.onFailure { prefs.edit().remove("state").apply() }
     }
 

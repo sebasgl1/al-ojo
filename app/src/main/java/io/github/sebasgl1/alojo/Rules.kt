@@ -77,9 +77,25 @@ data class Round(val question: Question, val real: Int, val max: Int, val guesse
 
 data class Standing(val player: Int, val rank: Int, val points: Int)
 
+/**
+ * Lo que va en la ficha de cada jugador: la inicial, o dos letras distintas si varios comparten inicial
+ * (Ana y Andrés quedan "An" y "Ad").
+ */
+fun badgeLabels(names: List<String>): List<String> {
+    val first = names.map { it.trim().take(1).uppercase() }
+    val used = mutableSetOf<String>()
+    return names.mapIndexed { i, n ->
+        val label = if (first.count { it == first[i] } == 1) first[i]
+            else n.trim().drop(1).filter { it.isLetterOrDigit() }.map { first[i] + it.lowercase() }.firstOrNull { it !in used } ?: "${first[i]}${i + 1}"
+        used += label
+        label
+    }
+}
+
 /** Una partida. No depende de Android. */
 class Match(val options: Options, val questions: List<Question>) {
     val players = options.players
+    val badges = badgeLabels(players)
     val history = mutableListOf<Round>()
     val index get() = history.size
     val over get() = history.size >= questions.size

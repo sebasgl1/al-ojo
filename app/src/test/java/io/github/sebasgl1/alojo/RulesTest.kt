@@ -23,6 +23,13 @@ class RulesTest {
         assertTrue(siempre50.average() < 70)
     }
 
+    @Test fun fichas() {
+        assertEquals(listOf("A", "L", "I"), badgeLabels(listOf("Ana", "Luis", "Inés")))
+        assertEquals(listOf("An", "Ad", "Aa", "L"), badgeLabels(listOf("Ana", "Andrés", "Ana Lu", "Luis")))
+        val muchos = List(10) { "Aa" + "a".repeat(it) }
+        assertEquals(10, badgeLabels(muchos).toSet().size)
+    }
+
     @Test fun mezclaPareja() {
         repeat(30) { seed ->
             val o = Options(three, 10)

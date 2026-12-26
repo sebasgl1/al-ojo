@@ -166,15 +166,13 @@ fun SwitchRow(title: String, desc: String, checked: Boolean, tag: String, @Drawa
     }
 }
 
-/** Ficha redonda con la inicial del jugador. */
+/** Ficha redonda del jugador; [label] sale de [badgeLabels]. */
 @Composable
-fun Badge(name: String, player: Int, size: Int = 34) {
+fun Badge(label: String, player: Int, size: Int = 34) {
     Box(Modifier.size(size.dp).background(PlayerColors[player % PlayerColors.size], CircleShape), contentAlignment = Alignment.Center) {
-        Text(initial(name), color = White, fontWeight = FontWeight.Bold, fontSize = (size * 0.45f).sp)
+        Text(label, color = White, fontWeight = FontWeight.Bold, fontSize = (size * if (label.length > 1) 0.38f else 0.45f).sp, maxLines = 1)
     }
 }
-
-fun initial(name: String) = name.trim().take(1).uppercase()
 
 /** Cómo están los ojos: normales, muy abiertos (acierto exacto) o entrecerrados (nadie estuvo cerca). */
 enum class Mood(val open: Float) { NORMAL(1f), WOW(1.2f), HMM(0.45f) }
@@ -215,7 +213,7 @@ fun Eyes(look: Float, modifier: Modifier = Modifier, mood: Mood = Mood.NORMAL) {
     }
 }
 
-data class Mark(val value: Int, val name: String, val player: Int)
+data class Mark(val value: Int, val name: String, val label: String, val player: Int)
 
 /**
  * Regla de 0 a [max]. Con [onChange] se puede arrastrar para escoger [value].
@@ -286,7 +284,7 @@ fun Ruler(
             val c = Offset(x(m.value.toFloat()), y - (20 + floor * 32).dp.toPx())
             drawCircle(Yellow, r + 2.dp.toPx(), c)
             drawCircle(PlayerColors[m.player % PlayerColors.size], r, c)
-            label(initial(m.name), c.x, c.y + 5.dp.toPx(), 14.sp.toPx(), White)
+            label(m.label, c.x, c.y + 5.dp.toPx(), (if (m.label.length > 1) 12 else 14).sp.toPx(), White)
         }
         if (value != null) {
             drawCircle(Ink, 17.dp.toPx(), Offset(x(value.toFloat()), y))

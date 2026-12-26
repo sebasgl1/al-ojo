@@ -54,7 +54,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun HomeScreen(game: Game) {
     Page(bottom = {
-        if (game.canResume) { BigButton("Seguir la partida", "resume", color = Red) { game.resume() }; Spacer(Modifier.height(10.dp)) }
+        if (game.canResume) { BigButton(if (game.match?.over == true) "Ver el resultado" else "Seguir la partida", "resume", color = Red) { game.resume() }; Spacer(Modifier.height(10.dp)) }
         BigButton(if (game.canResume) "Partida nueva" else "Jugar", "play") { game.screen = Screen.SETUP }
         Spacer(Modifier.height(10.dp))
         GhostButton("Cómo se juega", "howto") { game.screen = Screen.HOWTO }
@@ -98,7 +98,9 @@ fun SetupScreen(game: Game) {
     fun add() { if (game.addPlayer(name)) name = "" }
 
     Page(bottom = {
-        val missing = o.minPlayers - o.players.size
+        // Un nombre escrito cuenta aunque no hayan tocado "Agregar"
+        val pending = game.canAdd(name)
+        val missing = o.minPlayers - o.players.size - if (pending) 1 else 0
         val hint = when {
             missing > 0 -> if (missing == 1) "Falta 1 jugador para empezar." else "Faltan $missing jugadores para empezar."
             available == 0 -> "Escojan al menos una categoría con preguntas."
@@ -106,7 +108,7 @@ fun SetupScreen(game: Game) {
             else -> null
         }
         if (hint != null) Text(hint, Modifier.fillMaxWidth().padding(bottom = 8.dp), textAlign = TextAlign.Center)
-        BigButton("Empezar", "start", enabled = game.canStart) { game.start() }
+        BigButton("Empezar", "start", enabled = missing <= 0 && available > 0) { if (pending) add(); game.start() }
     }) {
         Title("Nueva partida")
         SectionTitle("Jugadores (${o.players.size} de ${Options.MAX_PLAYERS})")
@@ -120,10 +122,12 @@ fun SetupScreen(game: Game) {
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.weight(1f).testTag("nombre"),
             )
-            TextButton(onClick = { add() }, enabled = name.isNotBlank(), modifier = Modifier.testTag("agregar")) {
+            TextButton(onClick = { add() }, enabled = game.canAdd(name), modifier = Modifier.testTag("agregar")) {
                 Text("Agregar", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
+        if (name.isNotBlank() && game.isTaken(name)) Text("Ya hay alguien con ese nombre.", Modifier.padding(top = 6.dp), color = Red, fontWeight = FontWeight.Bold)
+        val badges = badgeLabels(o.players)
         if (o.players.isNotEmpty()) FlowRow(Modifier.padding(top = 10.dp)) {
             o.players.forEachIndexed { i, p ->
                 Row(
@@ -131,7 +135,7 @@ fun SetupScreen(game: Game) {
                         .clickable(onClickLabel = "Quitar a $p") { game.removePlayer(p) }.padding(5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Badge(p, i)
+                    Badge(badges[i], i)
                     Text("$p  ✕", Modifier.padding(start = 8.dp, end = 10.dp), fontSize = 16.sp)
                 }
             }
@@ -220,7 +224,7 @@ fun PassScreen(game: Game) {
     Page(bottom = { BigButton("Soy $who", "soy") { game.open() } }) {
         Progress(m, m.index + 1, m.question.cat)
         Spacer(Modifier.height(36.dp))
-        Badge(who, p, 96)
+        Badge(m.badges[p], p, 96)
         Text("Pásenle el celular a $who", Modifier.padding(top = 18.dp), fontSize = 34.sp, lineHeight = 40.sp, fontFamily = Display)
         Soft("Los demás, no miren.", Modifier.padding(top = 8.dp))
         if (m.answered > 0) Soft(
@@ -349,7 +353,7 @@ fun RevealScreen(game: Game) {
                     fontSize = if (parche) 56.sp else 72.sp, lineHeight = 80.sp, fontFamily = Display, color = Red, textAlign = TextAlign.Center,
                 )
             }
-            Ruler(r.max, marks = r.guesses.mapIndexed { i, g -> Mark(g, m.players[i], i) }, visible = order.take(shown).toSet(),
+            Ruler(r.max, marks = r.guesses.mapIndexed { i, g -> Mark(g, m.players[i], m.badges[i], i) }, visible = order.take(shown).toSet(),
                 real = if (counting) anim.value else null)
             if (done) {
                 Text(
@@ -384,7 +388,7 @@ private fun RoundTable(m: Match, r: Round, final: Boolean) {
             val p = s.player
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (!final) Text("${s.rank}", Modifier.width(24.dp), fontSize = 18.sp, fontFamily = Display)
-                Badge(m.players[p], p)
+                Badge(m.badges[p], p)
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                     Text(m.players[p], fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         fontWeight = if (r.closest(p)) FontWeight.Bold else FontWeight.Normal)
@@ -403,7 +407,7 @@ private fun Standings(m: Match) {
         m.standings().forEach { s ->
             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${s.rank}", Modifier.width(26.dp), fontSize = 18.sp, fontFamily = Display)
-                Badge(m.players[s.player], s.player)
+                Badge(m.badges[s.player], s.player)
                 Text(m.players[s.player], Modifier.weight(1f).padding(horizontal = 12.dp), fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${s.points}", fontSize = 19.sp, fontFamily = Display)
             }

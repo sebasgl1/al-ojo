@@ -56,10 +56,10 @@ class FlowTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             wait("play"); if (!parche) photo("01-inicio")
             tap("play")
-            listOf("Ana", "Luis", "Inés").forEach { n ->
+            listOf("Ana", "Luis", "Andrés").forEach { n ->
                 wait("nombre")
                 rule.onNodeWithTag("nombre").performTextInput(n)
-                tap("agregar")
+                if (n != "Andrés") tap("agregar")   // el último queda escrito sin agregar: "Empezar" lo incluye
             }
             if (parche) tap("modo-parche") else tap("pantalla-NOCHE")
             tap("preguntas-5")
