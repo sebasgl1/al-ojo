@@ -66,6 +66,8 @@ class FlowTest {
             photo("02-ajustes-$m")
             tap("start")
             repeat(5) { round ->
+                wait("listos"); if (round == 0) photo("03-pregunta-$m")
+                tap("listos")
                 repeat(3) { i ->
                     wait("soy"); if (round == 0 && i == 0) photo("03-pasar-$m")
                     tap("soy")
@@ -84,7 +86,7 @@ class FlowTest {
             }
             wait("ganador"); photo("06-final-$m")
             tap("otra-vez")
-            wait("soy")
+            wait("listos")
         }
     }
 

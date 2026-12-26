@@ -10,13 +10,15 @@ import org.json.JSONObject
 
 enum class Screen {
     HOME, HOWTO, SETUP,
-    /** La pregunta y a quién pasarle el celular. */
+    /** La pregunta en grande, para que la lean todos antes de empezar a pasar el celular. */
+    QUESTION,
+    /** A quién pasarle el celular. */
     PASS,
     /** El jugador responde en secreto. */
     ANSWER,
     REVEAL, END;
 
-    val playing get() = this == PASS || this == ANSWER || this == REVEAL || this == END
+    val playing get() = this == QUESTION || this == PASS || this == ANSWER || this == REVEAL || this == END
 }
 
 /** Estado de la app: pantalla, ajustes y partida. */
@@ -62,7 +64,7 @@ class Game(ctx: Context) {
         if (!canStart) return
         saveConfig()
         match = Match(options, Match.pick(bank(), options, seen()))
-        go(Screen.PASS)
+        go(Screen.QUESTION)
     }
 
     /** Repite con el mismo grupo y los mismos ajustes de la partida que terminó. */
@@ -81,7 +83,7 @@ class Game(ctx: Context) {
         go(if (r != null) Screen.REVEAL else Screen.PASS)
     }
 
-    fun next() { go(if (match?.over == true) Screen.END else Screen.PASS) }
+    fun next() { go(if (match?.over == true) Screen.END else Screen.QUESTION) }
 
     fun quit() {
         match = null
@@ -95,7 +97,7 @@ class Game(ctx: Context) {
 
     val canResume get() = match?.over == false
 
-    fun resume() { screen = Screen.PASS; tick++ }
+    fun resume() { screen = Screen.QUESTION; tick++ }
 
     /** Guarda las rondas terminadas. Una pregunta a medias vuelve a empezar, para no guardar respuestas secretas. */
     fun saveState() {

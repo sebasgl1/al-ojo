@@ -57,6 +57,7 @@ class RulesTest {
         assertEquals(2, r.real)
         assertEquals(3, r.max)
         assertTrue(r.exact(0))
+        assertTrue(!Round(r.question, 2, 3, listOf(3, 3, 3), listOf(75, 75, 75), false).allFar)   // fallar por uno no es "ni cerca"
         assertTrue(m.questions.none { it.spicy })
     }
 

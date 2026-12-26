@@ -67,8 +67,8 @@ object Scoring {
 
 data class Round(val question: Question, val real: Int, val max: Int, val guesses: List<Int>, val points: List<Int>, val double: Boolean) {
     val best = guesses.minOf { abs(it - real) }
-    /** Todos quedaron lejos (más de 25 puntos, o de la cuarta parte del grupo). */
-    val allFar get() = best * 4 > max
+    /** Todos quedaron lejos: más de 25 puntos, o de la cuarta parte del grupo (y nunca por una sola persona). */
+    val allFar get() = best > 1 && best * 4 > max
     /** Jugadores del más cercano al más lejano. */
     val byDistance get() = guesses.indices.sortedBy { abs(guesses[it] - real) }
     fun exact(player: Int) = guesses[player] == real

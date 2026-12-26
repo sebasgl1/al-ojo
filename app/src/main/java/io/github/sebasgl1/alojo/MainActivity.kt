@@ -115,6 +115,7 @@ fun App(game: Game, fx: SoundFx) {
                     Screen.HOME -> HomeScreen(game)
                     Screen.HOWTO -> HowToScreen(game)
                     Screen.SETUP -> SetupScreen(game)
+                    Screen.QUESTION -> QuestionScreen(game)
                     Screen.PASS -> PassScreen(game)
                     Screen.ANSWER -> key(game.turn) { AnswerScreen(game) }
                     Screen.REVEAL -> RevealScreen(game)

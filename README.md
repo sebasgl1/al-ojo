@@ -2,12 +2,12 @@
 
 Juego de grupo para Android: adivina qué porcentaje de la gente hace, cree o confiesa algo. Se juega con un solo celular y sin internet.
 
-> **Estado:** en desarrollo. Todavía no hay versión para descargar.
+> **Estado:** en desarrollo. La última versión está en [Releases](../../releases/latest).
 
 ## Cómo se juega
 
 1. Escriban los nombres (2 a 10 jugadores) y elijan categorías y número de preguntas: 5, 7 o 10.
-2. Sale una pregunta, por ejemplo: *¿Qué porcentaje de los hogares colombianos todavía tiene teléfono fijo?*
+2. Sale una pregunta y la leen todos, por ejemplo: *¿Qué porcentaje de los hogares colombianos todavía tiene teléfono fijo?*
 3. Cada jugador pone su porcentaje en secreto y pasa el celular.
 4. Se revela el dato real, con su fuente, y quién estuvo más cerca.
 5. Al terminar las preguntas, gana quien tenga más puntos.

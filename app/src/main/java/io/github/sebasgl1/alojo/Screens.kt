@@ -74,8 +74,8 @@ fun HowToScreen(game: Game) {
         Title("Cómo se juega")
         Spacer(Modifier.height(14.dp))
         listOf(
-            "La pregunta" to "Sale una pregunta como \"¿Qué porcentaje de los hogares todavía tiene teléfono fijo?\". Léanla en voz alta.",
-            "Cada uno responde en secreto" to "Pasen el celular. Cada quien mueve la regla hasta el porcentaje que cree y lo guarda sin mostrarlo.",
+            "La pregunta" to "Sale una pregunta como \"¿Qué porcentaje de los hogares todavía tiene teléfono fijo?\". La leen entre todos antes de empezar a pasar el celular.",
+            "Cada uno responde en secreto" to "Pásenlo de mano en mano. Cada quien mueve la regla hasta el porcentaje que cree y lo guarda sin mostrarlo.",
             "Se ve el dato real" to "La app muestra la cifra de la encuesta, con su fuente y su año, y dónde quedó cada uno.",
             "Los puntos" to "Empiezas con 100 y pierdes 3 por cada 1 % de error. El más cercano suma 25 más; si da exacto, suma 50 en vez de 25. La última pregunta vale doble.",
             "Nuestro parche" to "Otro modo, sin encuestas: cada uno dice en secreto si ha hecho algo y adivina cuántos del grupo dijeron que sí. La app muestra el total y nunca quién dijo qué, y cada persona de diferencia te resta 25 puntos. En grupos pequeños puede ser fácil deducirlo.",
@@ -195,6 +195,21 @@ private fun Progress(m: Match, number: Int, cat: String) {
     }
 }
 
+/** La pregunta para todo el grupo, con el celular en la mitad. */
+@Composable
+fun QuestionScreen(game: Game) {
+    game.tick
+    val m = remember { game.match } ?: return
+    val q = remember { m.question }
+    val number = remember { m.index + 1 }
+    Page(bottom = { BigButton("Ya la leímos todos", "listos") { game.screen = Screen.PASS } }) {
+        Progress(m, number, q.cat)
+        Spacer(Modifier.height(24.dp))
+        Text(q.text, fontSize = 36.sp, lineHeight = 43.sp, fontFamily = Display, modifier = Modifier.testTag("pregunta"))
+        Soft("Muéstrenla o léanla en voz alta. Nadie diga su respuesta todavía.", Modifier.padding(top = 16.dp))
+    }
+}
+
 @Composable
 fun PassScreen(game: Game) {
     game.tick
@@ -204,22 +219,13 @@ fun PassScreen(game: Game) {
     val who = m.players[p]
     Page(bottom = { BigButton("Soy $who", "soy") { game.open() } }) {
         Progress(m, m.index + 1, m.question.cat)
-        Spacer(Modifier.height(20.dp))
-        Text(m.question.text, fontSize = 30.sp, lineHeight = 37.sp, fontFamily = Display, modifier = Modifier.testTag("pregunta"))
-        if (m.answered == 0) Soft("Léanla en voz alta para todos.", Modifier.padding(top = 10.dp))
-        Spacer(Modifier.height(30.dp))
-        Card {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Badge(who, p, 52)
-                Column(Modifier.padding(start = 14.dp)) {
-                    Text("Pásenle el celular a $who", fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold)
-                    Soft("Los demás, no miren.")
-                }
-            }
-        }
+        Spacer(Modifier.height(36.dp))
+        Badge(who, p, 96)
+        Text("Pásenle el celular a $who", Modifier.padding(top = 18.dp), fontSize = 34.sp, lineHeight = 40.sp, fontFamily = Display)
+        Soft("Los demás, no miren.", Modifier.padding(top = 8.dp))
         if (m.answered > 0) Soft(
             if (m.players.size - m.answered == 1) "Es la última respuesta que falta." else "Ya respondieron ${m.answered} de ${m.players.size}.",
-            Modifier.padding(top = 12.dp),
+            Modifier.padding(top = 4.dp),
         )
     }
 }
@@ -339,8 +345,8 @@ fun RevealScreen(game: Game) {
                 )
                 val now = anim.value.roundToInt()
                 Text(
-                    if (!counting) "?" else if (parche) "$now de ${r.max}" else "$now %", Modifier.weight(1f).testTag("real"),
-                    fontSize = 72.sp, lineHeight = 80.sp, fontFamily = Display, color = Red, textAlign = TextAlign.Center,
+                    if (!counting) "?" else if (parche) "$now de ${r.max}" else "$now %", Modifier.weight(1f).padding(start = 12.dp).testTag("real"),
+                    fontSize = if (parche) 56.sp else 72.sp, lineHeight = 80.sp, fontFamily = Display, color = Red, textAlign = TextAlign.Center,
                 )
             }
             Ruler(r.max, marks = r.guesses.mapIndexed { i, g -> Mark(g, m.players[i], i) }, visible = order.take(shown).toSet(),
@@ -382,7 +388,7 @@ private fun RoundTable(m: Match, r: Round, final: Boolean) {
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                     Text(m.players[p], fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         fontWeight = if (r.closest(p)) FontWeight.Bold else FontWeight.Normal)
-                    Soft("Dijo ${r.guesses[p]}" + (if (parche) "" else " %") + if (r.exact(p)) ", exacto" else ", le erró por ${abs(r.guesses[p] - r.real)}")
+                    Soft("${r.guesses[p]}" + (if (parche) "" else " %") + if (r.exact(p)) ", exacto" else ", por ${abs(r.guesses[p] - r.real)}")
                 }
                 Text("+${r.points[p]}", fontSize = 18.sp, fontFamily = Display, color = if (r.points[p] > 0) Red else InkSoft)
                 if (!final) Text("${s.points}", Modifier.width(62.dp), fontSize = 21.sp, fontFamily = Display, textAlign = TextAlign.End)
