@@ -1,0 +1,153 @@
+package io.github.sebasgl1.alojo
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import org.json.JSONArray
+import org.json.JSONObject
+
+enum class Screen {
+    HOME, HOWTO, SETUP,
+    /** La pregunta y a quién pasarle el celular. */
+    PASS,
+    /** El jugador responde en secreto. */
+    ANSWER,
+    REVEAL, END;
+
+    val playing get() = this == PASS || this == ANSWER || this == REVEAL || this == END
+}
+
+/** Estado de la app: pantalla, ajustes y partida. */
+class Game(ctx: Context) {
+    private val prefs = ctx.getSharedPreferences("alojo", Context.MODE_PRIVATE)
+    private fun asset(ctx: Context, name: String) = ctx.assets.open(name).bufferedReader().use { it.readText() }
+    val datos = Bank.datos(asset(ctx, "preguntas.json"))
+    val parche = Bank.parche(asset(ctx, "parche.json"))
+    private val byId = (datos + parche).associateBy { it.id }
+
+    var screen by mutableStateOf(Screen.HOME)
+    var options by mutableStateOf(Options())
+    var sound by mutableStateOf(true)
+    var match by mutableStateOf<Match?>(null)
+        private set
+    /** Sube con cada cambio de la partida, para que Compose repinte. */
+    var tick by mutableIntStateOf(0)
+        private set
+
+    init {
+        prefs.getString("options", null)?.let { raw -> runCatching { options = optionsOf(JSONObject(raw)) } }
+        sound = prefs.getBoolean("sound", true)
+        loadState()
+    }
+
+    fun bank(o: Options = options) = if (o.mode == Mode.PARCHE) parche else datos
+    fun available(o: Options = options) = bank(o).count { o.allows(it) }
+
+    fun addPlayer(name: String): Boolean {
+        val n = name.trim().take(14)
+        if (n.isEmpty() || options.players.size >= Options.MAX_PLAYERS || options.players.any { it.equals(n, ignoreCase = true) }) return false
+        options = options.copy(players = options.players + n)
+        return true
+    }
+
+    fun removePlayer(name: String) { options = options.copy(players = options.players - name) }
+
+    val canStart get() = options.players.size >= options.minPlayers && available() > 0
+
+    fun start() {
+        if (!canStart) return
+        saveConfig()
+        match = Match(options, Match.pick(bank(), options, seen()))
+        go(Screen.PASS)
+    }
+
+    /** Repite con el mismo grupo y los mismos ajustes de la partida que terminó. */
+    fun again() { match?.let { options = it.options }; start() }
+
+    /** Cambia cada vez que alguien abre su respuesta: así la pantalla siempre empieza en blanco y no deja ver la anterior. */
+    var turn by mutableIntStateOf(0)
+        private set
+
+    fun open() { turn++; screen = Screen.ANSWER }
+
+    fun answer(guess: Int, yes: Boolean?) {
+        val m = match ?: return
+        val r = m.submit(guess, yes)
+        if (r != null) markSeen(r.question.id)
+        go(if (r != null) Screen.REVEAL else Screen.PASS)
+    }
+
+    fun next() { go(if (match?.over == true) Screen.END else Screen.PASS) }
+
+    fun quit() {
+        match = null
+        screen = Screen.HOME
+        prefs.edit().remove("state").apply()
+    }
+
+    private fun go(s: Screen) { screen = s; tick++; saveState() }
+
+    // ---------- partida guardada ----------
+
+    val canResume get() = match?.over == false
+
+    fun resume() { screen = Screen.PASS; tick++ }
+
+    /** Guarda las rondas terminadas. Una pregunta a medias vuelve a empezar, para no guardar respuestas secretas. */
+    fun saveState() {
+        val m = match ?: return
+        val h = JSONArray()
+        m.history.forEach { r ->
+            h.put(JSONObject().put("real", r.real).put("g", JSONArray(r.guesses)).put("p", JSONArray(r.points)).put("x2", r.double))
+        }
+        prefs.edit().putString("state", JSONObject().put("opts", optionsJson(m.options))
+            .put("qs", JSONArray(m.questions.map { it.id })).put("history", h).toString()).apply()
+    }
+
+    private fun loadState() {
+        val raw = prefs.getString("state", null) ?: return
+        runCatching {
+            val o = JSONObject(raw)
+            val m = Match(optionsOf(o.getJSONObject("opts")), strings(o.getJSONArray("qs")).map { byId.getValue(it) })
+            val h = o.getJSONArray("history")
+            for (i in 0 until h.length()) h.getJSONObject(i).let { r ->
+                m.history += Round(m.questions[i], r.getInt("real"), m.max, ints(r.getJSONArray("g")), ints(r.getJSONArray("p")), r.getBoolean("x2"))
+            }
+            if (!m.over) match = m
+        }.onFailure { prefs.edit().remove("state").apply() }
+    }
+
+    // ---------- preguntas que ya salieron ----------
+
+    private fun seen(): Map<String, Long> = runCatching {
+        val o = JSONObject(prefs.getString("seen", "{}")!!)
+        o.keys().asSequence().associateWith { o.getLong(it) }
+    }.getOrDefault(emptyMap())
+
+    private fun markSeen(id: String) {
+        val o = JSONObject()
+        (seen() + (id to System.currentTimeMillis())).forEach { (k, v) -> o.put(k, v) }
+        prefs.edit().putString("seen", o.toString()).apply()
+    }
+
+    // ---------- ajustes ----------
+
+    fun saveConfig() {
+        prefs.edit().putString("options", optionsJson(options).toString()).putBoolean("sound", sound).apply()
+    }
+
+    private fun optionsJson(o: Options) = JSONObject().put("players", JSONArray(o.players)).put("count", o.count)
+        .put("mode", o.mode.name).put("catsOff", JSONArray(o.catsOff.toList())).put("scopesOff", JSONArray(o.scopesOff.toList()))
+        .put("spicy", o.spicy)
+
+    private fun optionsOf(j: JSONObject) = Options(
+        players = strings(j.getJSONArray("players")), count = j.getInt("count"), mode = Mode.valueOf(j.getString("mode")),
+        catsOff = strings(j.getJSONArray("catsOff")).toSet(), scopesOff = strings(j.getJSONArray("scopesOff")).toSet(),
+        spicy = j.getBoolean("spicy"),
+    )
+
+    private fun strings(a: JSONArray) = (0 until a.length()).map { a.getString(it) }
+    private fun ints(a: JSONArray) = (0 until a.length()).map { a.getInt(it) }
+}

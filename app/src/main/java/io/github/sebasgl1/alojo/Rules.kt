@@ -1,0 +1,137 @@
+package io.github.sebasgl1.alojo
+
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.random.Random
+
+/** DATOS: porcentajes de encuestas reales. PARCHE: cuántos del grupo dijeron que sí. */
+enum class Mode { DATOS, PARCHE }
+
+data class Source(val name: String, val country: String, val year: Int, val url: String)
+
+data class Question(
+    val id: String,
+    val text: String,
+    val cat: String,
+    /** "co" = Colombia, "mundo" = genérica. Solo en el modo de datos. */
+    val scope: String = "",
+    /** Porcentaje real tal como lo publica la fuente. */
+    val percent: Double = 0.0,
+    val source: Source? = null,
+    val spicy: Boolean = false,
+)
+
+data class Options(
+    val players: List<String> = emptyList(),
+    val count: Int = 7,
+    val mode: Mode = Mode.DATOS,
+    /** Lo que el grupo apagó (así una categoría nueva sale encendida). */
+    val catsOff: Set<String> = emptySet(),
+    val scopesOff: Set<String> = emptySet(),
+    val spicy: Boolean = false,
+) {
+    fun allows(q: Question) = when (mode) {
+        Mode.DATOS -> q.cat !in catsOff && q.scope !in scopesOff
+        Mode.PARCHE -> spicy || !q.spicy
+    }
+    val minPlayers get() = if (mode == Mode.PARCHE) 3 else 2
+    companion object {
+        const val MAX_PLAYERS = 10
+        val COUNTS = listOf(5, 7, 10)
+    }
+}
+
+object Scoring {
+    const val EXACT = 50
+    const val CLOSEST = 25
+
+    /**
+     * Puntos de cada jugador: 100 menos la diferencia (en puntos porcentuales), más 50 si dio exacto,
+     * o más 25 si fue el más cercano sin dar exacto. Los empatados ganan lo mismo. [double] duplica todo.
+     */
+    fun points(guesses: List<Int>, real: Int, max: Int, double: Boolean): List<Int> {
+        val best = guesses.minOf { abs(it - real) }
+        return guesses.map { g ->
+            val d = abs(g - real)
+            val base = 100 - (100.0 * d / max).roundToInt()
+            val bonus = if (d == 0) EXACT else if (d == best) CLOSEST else 0
+            (base + bonus) * if (double) 2 else 1
+        }
+    }
+}
+
+data class Round(val question: Question, val real: Int, val max: Int, val guesses: List<Int>, val points: List<Int>, val double: Boolean) {
+    val best = guesses.minOf { abs(it - real) }
+    /** Jugadores del más cercano al más lejano. */
+    val byDistance get() = guesses.indices.sortedBy { abs(guesses[it] - real) }
+    fun exact(player: Int) = guesses[player] == real
+    fun closest(player: Int) = abs(guesses[player] - real) == best
+}
+
+data class Standing(val player: Int, val rank: Int, val points: Int)
+
+/** Una partida. No depende de Android. */
+class Match(val options: Options, val questions: List<Question>) {
+    val players = options.players
+    val history = mutableListOf<Round>()
+    val index get() = history.size
+    val over get() = history.size >= questions.size
+    val question get() = questions[minOf(index, questions.size - 1)]
+    val last get() = index == questions.size - 1
+    /** Tope de la respuesta: 100 (porcentaje) o el número de jugadores. */
+    val max = if (options.mode == Mode.PARCHE) players.size else 100
+
+    private val guesses = mutableMapOf<Int, Int>()
+    private val yes = mutableMapOf<Int, Boolean>()
+
+    /** Cuántos ya respondieron esta pregunta. */
+    val answered get() = guesses.size
+    /** A quién le toca. Cada pregunta empieza una persona distinta. */
+    val player get() = (index + answered) % players.size
+
+    /** Guarda la respuesta del jugador en turno. Devuelve el resultado cuando responde el último. */
+    fun submit(guess: Int, saidYes: Boolean? = null): Round? {
+        check(!over) { "la partida ya terminó" }
+        require(guess in 0..max) { "respuesta fuera de rango" }
+        val p = player
+        if (options.mode == Mode.PARCHE) yes[p] = requireNotNull(saidYes) { "falta sí o no" }
+        guesses[p] = guess
+        if (guesses.size < players.size) return null
+        val real = if (options.mode == Mode.PARCHE) yes.values.count { it } else question.percent.roundToInt()
+        val all = players.indices.map { guesses.getValue(it) }
+        val dbl = last
+        val r = Round(question, real, max, all, Scoring.points(all, real, max, dbl), dbl)
+        history += r
+        guesses.clear()
+        yes.clear()   // en "Nuestro parche" solo queda el total, nunca quién dijo qué
+        return r
+    }
+
+    fun score(p: Int) = history.sumOf { it.points[p] }
+
+    fun standings(): List<Standing> {
+        val s = players.indices.map { score(it) }
+        return players.indices.sortedByDescending { s[it] }.map { p -> Standing(p, 1 + s.count { it > s[p] }, s[p]) }
+    }
+
+    val winners get() = standings().filter { it.rank == 1 }.map { it.player }
+
+    companion object {
+        /**
+         * Escoge las preguntas: primero las que nunca han salido (al azar), luego las que salieron hace más tiempo,
+         * y las ordena para que no queden dos seguidas de la misma categoría si se puede.
+         */
+        fun pick(bank: List<Question>, o: Options, seen: Map<String, Long>, rnd: Random = Random.Default): List<Question> {
+            val pool = bank.filter { o.allows(it) }.shuffled(rnd).sortedBy { seen[it.id] ?: 0L }.take(o.count).toMutableList()
+            val out = mutableListOf<Question>()
+            while (pool.isNotEmpty()) {
+                val left = pool.groupingBy { it.cat }.eachCount()
+                val options = pool.filter { it.cat != out.lastOrNull()?.cat }.ifEmpty { pool }
+                val next = options.maxBy { left.getValue(it.cat) }
+                out += next
+                pool -= next
+            }
+            return out
+        }
+    }
+}
