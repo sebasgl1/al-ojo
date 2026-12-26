@@ -1,13 +1,17 @@
 package io.github.sebasgl1.alojo
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -38,19 +42,28 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 
 /** Página con contenido que se desliza y botones fijos abajo. */
 @Composable
@@ -70,8 +83,8 @@ fun BigButton(text: String, tag: String, enabled: Boolean = true, color: Color =
         onClick = onClick, enabled = enabled,
         modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).testTag(tag),
         shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Paper, disabledContainerColor = Shade, disabledContentColor = InkSoft),
-    ) { Text(text, fontSize = 19.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) }
+        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = OnInk, disabledContainerColor = Shade, disabledContentColor = InkSoft),
+    ) { Text(text, fontSize = 21.sp, fontFamily = Display, textAlign = TextAlign.Center) }
 }
 
 @Composable
@@ -83,11 +96,11 @@ fun GhostButton(text: String, tag: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun Title(text: String) = Text(text, fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.Black, color = Ink)
+fun Title(text: String) = Text(text, fontSize = 30.sp, lineHeight = 36.sp, fontFamily = Display, color = Ink)
 
 @Composable
 fun SectionTitle(text: String) =
-    Text(text, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(top = 22.dp, bottom = 8.dp))
+    Text(text, fontSize = 20.sp, fontFamily = Display, color = Ink, modifier = Modifier.padding(top = 22.dp, bottom = 8.dp))
 
 @Composable
 fun Soft(text: String, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Start) =
@@ -99,26 +112,57 @@ fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> U
     Column(modifier.fillMaxWidth().background(Paper, RoundedCornerShape(16.dp)).padding(16.dp), content = content)
 }
 
+/** Ícono dibujado para la app, del color que se pida (los emojis cambian según el celular). */
 @Composable
-fun Chip(text: String, selected: Boolean, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(
-        modifier.padding(end = 8.dp, bottom = 8.dp).clip(RoundedCornerShape(12.dp)).background(if (selected) Ink else Shade)
-            .clickable(onClick = onClick).testTag(tag).padding(horizontal = 14.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) { Text(text, color = if (selected) Paper else Ink, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) }
+fun Icono(@DrawableRes res: Int, color: Color = Ink, size: Int = 20, modifier: Modifier = Modifier) {
+    Image(painterResource(res), contentDescription = null, modifier = modifier.size(size.dp), colorFilter = ColorFilter.tint(color))
+}
+
+fun categoryIcon(cat: String): Int = when (cat) {
+    "Hogar" -> R.drawable.i_casa
+    "Tecnología" -> R.drawable.i_celular
+    "Cultura" -> R.drawable.i_libro
+    "Vida diaria" -> R.drawable.i_taza
+    "Comida" -> R.drawable.i_cubiertos
+    "Amor" -> R.drawable.i_corazon
+    "Mentiras" -> R.drawable.i_nariz
+    "Baño" -> R.drawable.i_bano
+    "Sueño" -> R.drawable.i_luna
+    "Miedos" -> R.drawable.i_arana
+    "Supersticiones" -> R.drawable.i_herradura
+    "Paranormal" -> R.drawable.i_fantasma
+    "Extraterrestres" -> R.drawable.i_ovni
+    "Peleas" -> R.drawable.i_golpe
+    "Picante" -> R.drawable.i_fuego
+    "Suave" -> R.drawable.i_parche
+    else -> R.drawable.i_datos
 }
 
 @Composable
-fun SwitchRow(title: String, desc: String, checked: Boolean, tag: String, onChange: (Boolean) -> Unit) {
+fun Chip(text: String, selected: Boolean, tag: String, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null, onClick: () -> Unit) {
+    val tint = if (selected) OnInk else Ink
+    Row(
+        modifier.padding(end = 8.dp, bottom = 8.dp).clip(RoundedCornerShape(12.dp)).background(if (selected) Ink else Shade)
+            .clickable(onClick = onClick).semantics { this.selected = selected }.testTag(tag).padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) Icono(icon, tint)
+        Text(text, Modifier.padding(start = if (icon != null) 8.dp else 0.dp), color = tint, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+    }
+}
+
+@Composable
+fun SwitchRow(title: String, desc: String, checked: Boolean, tag: String, @DrawableRes icon: Int, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = 4.dp).background(Paper, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        Icono(icon, size = 24)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(title, fontSize = 16.sp)
             if (desc.isNotEmpty()) Soft(desc, Modifier.padding(top = 2.dp, end = 8.dp))
         }
-        Switch(checked = checked, onCheckedChange = onChange, modifier = Modifier.testTag(tag))
+        Switch(checked = checked, onCheckedChange = onChange, modifier = Modifier.semantics { contentDescription = title }.testTag(tag))
     }
 }
 
@@ -126,29 +170,47 @@ fun SwitchRow(title: String, desc: String, checked: Boolean, tag: String, onChan
 @Composable
 fun Badge(name: String, player: Int, size: Int = 34) {
     Box(Modifier.size(size.dp).background(PlayerColors[player % PlayerColors.size], CircleShape), contentAlignment = Alignment.Center) {
-        Text(initial(name), color = Paper, fontWeight = FontWeight.Bold, fontSize = (size * 0.45f).sp)
+        Text(initial(name), color = White, fontWeight = FontWeight.Bold, fontSize = (size * 0.45f).sp)
     }
 }
 
 fun initial(name: String) = name.trim().take(1).uppercase()
 
+/** Cómo están los ojos: normales, muy abiertos (acierto exacto) o entrecerrados (nadie estuvo cerca). */
+enum class Mood(val open: Float) { NORMAL(1f), WOW(1.2f), HMM(0.45f) }
+
 /**
- * El signo % de Al ojo: los dos círculos son ojos. [look] va de 0 (miran a la izquierda) a 1 (a la derecha),
- * así siguen el porcentaje que se está escogiendo.
+ * El signo % de Al ojo: los dos círculos son ojos que parpadean. [look] va de 0 (miran a la izquierda) a 1
+ * (a la derecha), así siguen el porcentaje que se está escogiendo.
  */
 @Composable
-fun Eyes(look: Float, modifier: Modifier = Modifier) {
+fun Eyes(look: Float, modifier: Modifier = Modifier, mood: Mood = Mood.NORMAL) {
+    val lid = remember { Animatable(1f) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(kotlin.random.Random.nextLong(2200, 5200))
+            lid.animateTo(0.06f, tween(90))
+            lid.animateTo(1f, tween(130))
+        }
+    }
+    val open by animateFloatAsState(mood.open, tween(260), label = "ojos")
+    val gaze by animateFloatAsState(look.coerceIn(0f, 1f), tween(120), label = "mirada")
     Canvas(modifier) {
         val h = size.height
         val cx = size.width / 2f
-        val r = h * 0.25f
-        val stroke = h * 0.055f
+        val r = h * 0.23f
+        val o = open * lid.value
         drawLine(Red, Offset(cx + h * 0.27f, h * 0.06f), Offset(cx - h * 0.27f, h * 0.94f), h * 0.12f, StrokeCap.Round)
-        for (c in listOf(Offset(cx - h * 0.36f, h * 0.30f), Offset(cx + h * 0.36f, h * 0.70f))) {
-            drawCircle(Paper, r, c)
-            drawCircle(Ink, r, c, style = Stroke(stroke))
-            val dx = (look.coerceIn(0f, 1f) - 0.5f) * 2f * r * 0.42f
-            drawCircle(Ink, r * 0.42f, Offset(c.x + dx, c.y + r * 0.12f))
+        for (c in listOf(Offset(cx - h * 0.36f, h * 0.32f), Offset(cx + h * 0.36f, h * 0.68f))) {
+            fun oval(color: Color, rx: Float, ry: Float, dx: Float = 0f, dy: Float = 0f) =
+                drawOval(color, Offset(c.x + dx - rx, c.y + dy - ry), Size(rx * 2, ry * 2))
+            val wide = maxOf(1f, open)
+            val border = h * 0.055f
+            oval(Ink, r * wide + border / 2, r * o + border / 2)
+            oval(White, r * wide - border / 2, maxOf(0f, r * o - border / 2))
+            val pupil = r * 0.42f
+            val dx = (gaze - 0.5f) * 2f * r * 0.40f
+            oval(DeepInk, pupil, minOf(pupil, maxOf(0f, r * o - border / 2)), dx)
         }
     }
 }
@@ -157,11 +219,11 @@ data class Mark(val value: Int, val name: String, val player: Int)
 
 /**
  * Regla de 0 a [max]. Con [onChange] se puede arrastrar para escoger [value].
- * En el resultado muestra las fichas de los jugadores ([marks]) y el dato real ([real], puede ir animado).
+ * En el resultado muestra las fichas de los jugadores ([marks], solo las que estén en [visible]) y el dato real ([real], puede ir animado).
  */
 @Composable
 fun Ruler(
-    max: Int, value: Int? = null, marks: List<Mark> = emptyList(), real: Float? = null,
+    max: Int, value: Int? = null, marks: List<Mark> = emptyList(), visible: Set<Int> = emptySet(), real: Float? = null,
     modifier: Modifier = Modifier, onChange: ((Int) -> Unit)? = null,
 ) {
     val change by rememberUpdatedState(onChange)
@@ -175,10 +237,19 @@ fun Ruler(
             m to f
         }
     }
+    val spoken = if (marks.isEmpty()) "Regla de 0 a $max" else marks.filter { it.player in visible }.joinToString { "${it.name}: ${it.value}" }
     val floors = (placed.maxOfOrNull { it.second } ?: -1) + 1
     val above = if (marks.isEmpty()) 40 else floors * 32 + 14
     Canvas(
-        modifier.fillMaxWidth().height((above + 46).dp).testTag("regla").pointerInput(onChange != null, max) {
+        modifier.fillMaxWidth().height((above + 46).dp).testTag("regla").semantics {
+            contentDescription = spoken
+            if (onChange != null) {
+                // Lector de pantalla: se ajusta como cualquier control deslizante
+                stateDescription = value?.toString() ?: "Sin escoger"
+                progressBarRangeInfo = ProgressBarRangeInfo((value ?: (max / 2)).toFloat(), 0f..max.toFloat(), max - 1)
+                setProgress { v -> change?.invoke(v.roundToInt()); true }
+            }
+        }.pointerInput(onChange != null, max) {
             if (onChange == null) return@pointerInput
             val side = 18.dp.toPx()
             fun at(x: Float) = (((x - side) / (size.width - 2 * side)).coerceIn(0f, 1f) * max).roundToInt()
@@ -211,14 +282,15 @@ fun Ruler(
         if (real != null) drawLine(Red, Offset(x(real), 0f), Offset(x(real), y), 3.dp.toPx())
         val r = 14.dp.toPx()
         placed.forEach { (m, floor) ->
+            if (m.player !in visible) return@forEach
             val c = Offset(x(m.value.toFloat()), y - (20 + floor * 32).dp.toPx())
             drawCircle(Yellow, r + 2.dp.toPx(), c)
             drawCircle(PlayerColors[m.player % PlayerColors.size], r, c)
-            label(initial(m.name), c.x, c.y + 5.dp.toPx(), 14.sp.toPx(), Paper)
+            label(initial(m.name), c.x, c.y + 5.dp.toPx(), 14.sp.toPx(), White)
         }
         if (value != null) {
             drawCircle(Ink, 17.dp.toPx(), Offset(x(value.toFloat()), y))
-            drawCircle(Paper, 7.dp.toPx(), Offset(x(value.toFloat()), y))
+            drawCircle(OnInk, 7.dp.toPx(), Offset(x(value.toFloat()), y))
         }
     }
 }
@@ -240,7 +312,7 @@ fun Confetti() {
         val rnd = kotlin.random.Random(System.nanoTime())
         List(70) { floatArrayOf(rnd.nextFloat(), rnd.nextFloat() * 0.4f, 0.6f + rnd.nextFloat(), rnd.nextFloat() * 360f, rnd.nextInt(3).toFloat()) }
     }
-    val colors = listOf(Ink, Red, Paper)
+    val colors = listOf(Ink, Red, White)
     Canvas(Modifier.fillMaxSize()) {
         val p = t.value
         if (p >= 1f) return@Canvas

@@ -16,14 +16,14 @@ Juego de grupo para Android: adivina qué porcentaje de la gente hace, cree o co
 
 | Resultado | Puntos |
 |---|---|
-| Cada respuesta | 100 menos la diferencia con el dato real |
+| Cada respuesta | 100, menos 3 por cada 1 % de diferencia (mínimo 0) |
 | El más cercano, sin dar exacto | +25 (si hay empate, para cada uno) |
 | Respuesta exacta | +50 |
 | Última pregunta | Vale doble |
 
 ## Modo "Nuestro parche"
 
-Cada uno responde en secreto sí o no a una pregunta, y luego todos adivinan cuántos del grupo dijeron que sí. La app solo muestra el total, nunca quién dijo qué, pero en grupos pequeños puede ser fácil deducirlo. Mínimo 3 jugadores; mejor con 4 o más. Las preguntas picantes vienen apagadas.
+Cada uno responde en secreto sí o no a una pregunta, y luego todos adivinan cuántos del grupo dijeron que sí. La app solo muestra el total, nunca quién dijo qué, pero en grupos pequeños puede ser fácil deducirlo. Cada persona de diferencia resta 25 puntos. Mínimo 3 jugadores; mejor con 4 o más. Las preguntas picantes vienen apagadas.
 
 ## Las preguntas
 
@@ -49,3 +49,7 @@ Los porcentajes reflejan lo que respondieron los encuestados en ese país y ese 
 ## Compilar
 
 Subir código no compila nada. Para sacar una versión: pestaña **Actions → Compilar APK → Run workflow**. Corre las pruebas y publica el APK en [Releases](../../releases). Antes de cada versión nueva hay que subir `versionCode` y `versionName` en `app/build.gradle.kts`.
+
+## Créditos
+
+Letra de títulos: [Lilita One](https://fonts.google.com/specimen/Lilita+One), con licencia SIL Open Font License ([texto](licencias/LilitaOne-OFL.txt)).

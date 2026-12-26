@@ -2,6 +2,7 @@ package io.github.sebasgl1.alojo
 
 import android.content.Context
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -43,7 +44,7 @@ class FlowTest {
                 rule.onNodeWithTag("nombre").performTextInput(n)
                 tap("agregar")
             }
-            if (parche) tap("modo-parche")
+            if (parche) tap("modo-parche") else tap("pantalla-NOCHE")
             tap("preguntas-5")
             tap("start")
             repeat(5) {
@@ -57,6 +58,7 @@ class FlowTest {
                     tap("guardar")
                 }
                 wait("real")
+                rule.waitUntil(15000) { rule.onAllNodes(hasTestTag("siguiente") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
                 tap("siguiente")
             }
             wait("ganador")

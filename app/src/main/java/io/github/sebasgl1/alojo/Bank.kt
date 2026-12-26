@@ -7,9 +7,10 @@ object Bank {
     const val CO = "co"
     const val MUNDO = "mundo"
 
-    val emojis = mapOf(
-        "Hogar" to "🏠", "Tecnología" to "📱", "Cultura" to "🎭", "Vida diaria" to "☕", "Amor" to "❤️",
-        "Mentiras" to "🤥", "Baño" to "🚽", "Paranormal" to "👻", "Extraterrestres" to "👽", "Peleas" to "🥊",
+    /** Categorías que tienen ícono dibujado (ver categoryIcon en Ui.kt). */
+    val cats = setOf(
+        "Hogar", "Tecnología", "Cultura", "Vida diaria", "Comida", "Amor", "Mentiras", "Baño", "Sueño", "Miedos",
+        "Supersticiones", "Paranormal", "Extraterrestres", "Peleas",
     )
 
     fun datos(json: String): List<Question> {

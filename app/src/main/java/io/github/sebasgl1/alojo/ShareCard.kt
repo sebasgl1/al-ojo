@@ -20,11 +20,12 @@ object ShareCard {
     private val INK = Color.parseColor("#141D57")
     private val RED = Color.parseColor("#D92B26")
 
-    fun render(m: Match): Bitmap {
+    fun render(ctx: Context, m: Match): Bitmap {
+        val display = ctx.resources.getFont(R.font.lilita_one)
         val rows = m.standings()
         val names = joinNames(m.winners.map { m.players[it] })
         fun paint(size: Float, c: Int, bold: Boolean = true) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = size; color = c; typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            textSize = size; color = c; typeface = if (bold) display else Typeface.DEFAULT
         }
         val title = StaticLayout.Builder.obtain(names, 0, names.length, paint(110f, RED), (W - 2 * PAD).toInt()).setMaxLines(3)
             .setEllipsize(TextUtils.TruncateAt.END).build()
@@ -53,7 +54,7 @@ object ShareCard {
     fun share(ctx: Context, m: Match) {
         val dir = File(ctx.cacheDir, "shares").apply { mkdirs() }
         val file = File(dir, "al-ojo-resultado.png")
-        val bmp = render(m)
+        val bmp = render(ctx, m)
         file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bmp.recycle()
         val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.updates", file)

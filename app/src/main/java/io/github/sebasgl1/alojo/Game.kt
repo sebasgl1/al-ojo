@@ -30,6 +30,7 @@ class Game(ctx: Context) {
     var screen by mutableStateOf(Screen.HOME)
     var options by mutableStateOf(Options())
     var sound by mutableStateOf(true)
+    var look by mutableStateOf(LookMode.AUTO)
     var match by mutableStateOf<Match?>(null)
         private set
     /** Sube con cada cambio de la partida, para que Compose repinte. */
@@ -39,6 +40,7 @@ class Game(ctx: Context) {
     init {
         prefs.getString("options", null)?.let { raw -> runCatching { options = optionsOf(JSONObject(raw)) } }
         sound = prefs.getBoolean("sound", true)
+        look = runCatching { LookMode.valueOf(prefs.getString("look", "")!!) }.getOrDefault(LookMode.AUTO)
         loadState()
     }
 
@@ -135,7 +137,7 @@ class Game(ctx: Context) {
     // ---------- ajustes ----------
 
     fun saveConfig() {
-        prefs.edit().putString("options", optionsJson(options).toString()).putBoolean("sound", sound).apply()
+        prefs.edit().putString("options", optionsJson(options).toString()).putBoolean("sound", sound).putString("look", look.name).apply()
     }
 
     private fun optionsJson(o: Options) = JSONObject().put("players", JSONArray(o.players)).put("count", o.count)

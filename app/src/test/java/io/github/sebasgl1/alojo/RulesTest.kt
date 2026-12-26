@@ -5,6 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 class RulesTest {
@@ -14,10 +15,22 @@ class RulesTest {
     private val three = listOf("Ana", "Luis", "Inés")
 
     @Test fun puntaje() {
-        assertEquals(listOf(100 - 15 + 25, 100 - 45), Scoring.points(listOf(40, 100), 55, 100, false))
-        assertEquals(listOf(150, 85), Scoring.points(listOf(55, 40), 55, 100, false))
-        assertEquals(listOf(230, 230), Scoring.points(listOf(45, 65), 55, 100, true))   // empatan y vale doble
-        assertEquals(listOf(75, 50, 150), Scoring.points(listOf(1, 0, 2), 2, 4, false))   // parche de 4
+        assertEquals(listOf(100 - 15 * 3 + 25, 0), Scoring.points(listOf(40, 100), 55, 3, false))
+        assertEquals(listOf(150, 55), Scoring.points(listOf(55, 40), 55, 3, false))
+        assertEquals(listOf(190, 190), Scoring.points(listOf(45, 65), 55, 3, true))   // empatan y vale doble
+        assertEquals(listOf(75, 50, 150), Scoring.points(listOf(1, 0, 2), 2, 25, false))   // nuestro parche
+        val siempre50 = datos.map { Scoring.points(listOf(50, 0), it.percent.roundToInt(), 3, false)[0] }
+        assertTrue(siempre50.average() < 70)
+    }
+
+    @Test fun mezclaPareja() {
+        repeat(30) { seed ->
+            val o = Options(three, 10)
+            val a = Match.pick(datos, o, emptyMap(), Random(seed))
+            assertEquals(5, a.count { it.scope == Bank.CO })
+            assertTrue(a.groupingBy { it.cat }.eachCount().values.max() <= 2)
+            assertTrue(a.zipWithNext().none { (x, y) -> x.cat == y.cat })
+        }
     }
 
     @Test fun partidaDeDatos() {
@@ -57,13 +70,13 @@ class RulesTest {
         assertTrue(Match.pick(datos, soloCo, emptyMap()).all { it.scope == Bank.CO && it.cat != "Tecnología" })
         // Si todas ya salieron, vuelven primero las más viejas
         val amor = o.copy(catsOff = datos.map { it.cat }.toSet() - "Mentiras")
-        assertEquals(3, Match.pick(datos, amor, datos.associate { it.id to 5L }).size)
+        assertEquals(datos.count { it.cat == "Mentiras" }, Match.pick(datos, amor, datos.associate { it.id to 5L }).size)
     }
 
     @Test fun bancosCompletos() {
-        assertTrue(datos.size >= 70 && parche.size >= 40)
+        assertTrue(datos.size >= 170 && parche.size >= 60)
         assertEquals(datos.size + parche.size, (datos + parche).map { it.id }.toSet().size)
         assertEquals(datos.size, datos.map { it.text }.toSet().size)
-        datos.forEach { assertTrue(it.id, it.percent in 1.0..99.0 && it.source!!.url.startsWith("https://") && it.text.endsWith("?") && it.cat in Bank.emojis) }
+        datos.forEach { assertTrue(it.id, it.percent in 1.0..99.0 && it.source!!.url.startsWith("https://") && it.text.endsWith("?") && it.cat in Bank.cats) }
     }
 }

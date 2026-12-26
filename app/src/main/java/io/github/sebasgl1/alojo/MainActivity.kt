@@ -46,12 +46,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Fondo amarillo: los íconos de la barra de Android van oscuros
         val bars = SystemBarStyle.light(AColor.TRANSPARENT, AColor.TRANSPARENT)
         enableEdgeToEdge(bars, bars)
         game = Game(applicationContext)
         fx = SoundFx(applicationContext)
-        setContent { AlOjoTheme { App(game, fx) } }
+        setContent { AlOjoTheme(game.look) { App(game, fx) } }
     }
 
     override fun onStop() {
@@ -83,6 +82,14 @@ private fun GameMode(active: Boolean) {
             bars.hide(WindowInsetsCompat.Type.systemBars())
         } else bars.show(WindowInsetsCompat.Type.systemBars())
         view.keepScreenOn = active
+    }
+    // Íconos de la barra de Android oscuros sobre el amarillo y claros en modo noche
+    val night = Look.night
+    LaunchedEffect(night) {
+        val window = (view.context as? Activity)?.window ?: return@LaunchedEffect
+        val bars = WindowCompat.getInsetsController(window, view)
+        bars.isAppearanceLightStatusBars = !night
+        bars.isAppearanceLightNavigationBars = !night
     }
 }
 

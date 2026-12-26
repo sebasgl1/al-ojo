@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 @Composable
 fun HomeScreen(game: Game) {
@@ -59,7 +63,7 @@ fun HomeScreen(game: Game) {
         Spacer(Modifier.height(24.dp))
         Eyes(look = 0.7f, modifier = Modifier.fillMaxWidth().height(190.dp))
         Spacer(Modifier.height(22.dp))
-        Text("Al ojo", fontSize = 64.sp, lineHeight = 66.sp, fontWeight = FontWeight.Black, color = Ink)
+        Text("Al ojo", fontSize = 64.sp, lineHeight = 66.sp, fontFamily = Display, color = Ink)
         Text("¿Qué porcentaje de la gente hace eso? Adivinen, y gana el que mejor calcule.", fontSize = 19.sp, lineHeight = 26.sp)
     }
 }
@@ -73,8 +77,8 @@ fun HowToScreen(game: Game) {
             "La pregunta" to "Sale una pregunta como \"¿Qué porcentaje de los hogares todavía tiene teléfono fijo?\". Léanla en voz alta.",
             "Cada uno responde en secreto" to "Pasen el celular. Cada quien mueve la regla hasta el porcentaje que cree y lo guarda sin mostrarlo.",
             "Se ve el dato real" to "La app muestra la cifra de la encuesta, con su fuente y su año, y dónde quedó cada uno.",
-            "Los puntos" to "100 menos lo que te faltó o te sobró. El más cercano suma 25 más; si da exacto, suma 50 en vez de 25. La última pregunta vale doble.",
-            "Nuestro parche" to "Otro modo, sin encuestas: cada uno dice en secreto si ha hecho algo y adivina cuántos del grupo dijeron que sí. La app muestra el total y nunca quién dijo qué. En grupos pequeños puede ser fácil deducirlo.",
+            "Los puntos" to "Empiezas con 100 y pierdes 3 por cada 1 % de error. El más cercano suma 25 más; si da exacto, suma 50 en vez de 25. La última pregunta vale doble.",
+            "Nuestro parche" to "Otro modo, sin encuestas: cada uno dice en secreto si ha hecho algo y adivina cuántos del grupo dijeron que sí. La app muestra el total y nunca quién dijo qué, y cada persona de diferencia te resta 25 puntos. En grupos pequeños puede ser fácil deducirlo.",
         ).forEach { (t, d) ->
             Card(Modifier.padding(bottom = 10.dp)) {
                 Text(t, fontWeight = FontWeight.Bold, fontSize = 18.sp)
@@ -135,8 +139,8 @@ fun SetupScreen(game: Game) {
 
         SectionTitle("Modo")
         FlowRow {
-            Chip("📊 Datos reales", !parche, "modo-datos") { game.options = o.copy(mode = Mode.DATOS) }
-            Chip("👯 Nuestro parche", parche, "modo-parche") { game.options = o.copy(mode = Mode.PARCHE) }
+            Chip("Datos reales", !parche, "modo-datos", icon = R.drawable.i_datos) { game.options = o.copy(mode = Mode.DATOS) }
+            Chip("Nuestro parche", parche, "modo-parche", icon = R.drawable.i_parche) { game.options = o.copy(mode = Mode.PARCHE) }
         }
         Soft(
             if (parche) "Cada uno responde sí o no en secreto y adivina cuántos dijeron que sí. Mínimo 3; mejor con 4 o más."
@@ -148,37 +152,44 @@ fun SetupScreen(game: Game) {
 
         if (parche) {
             Spacer(Modifier.height(10.dp))
-            SwitchRow("🌶️ Picantes", "Exes, tusas y secretos. Para adultos.", o.spicy, "picante") { game.options = o.copy(spicy = it) }
+            SwitchRow("Picantes", "Exes, tusas y secretos. Para adultos.", o.spicy, "picante", R.drawable.i_fuego) { game.options = o.copy(spicy = it) }
         } else {
             SectionTitle("De dónde")
             FlowRow {
-                listOf(Bank.CO to "🇨🇴 Colombia", Bank.MUNDO to "🌎 Otros países").forEach { (id, label) ->
+                listOf(Triple(Bank.CO, "Colombia", R.drawable.i_pin), Triple(Bank.MUNDO, "Otros países", R.drawable.i_mundo)).forEach { (id, label, icon) ->
                     val on = id !in o.scopesOff
-                    Chip(label, on, "ambito-$id") { game.options = o.copy(scopesOff = if (on) o.scopesOff + id else o.scopesOff - id) }
+                    Chip(label, on, "ambito-$id", icon = icon) { game.options = o.copy(scopesOff = if (on) o.scopesOff + id else o.scopesOff - id) }
                 }
             }
             SectionTitle("Categorías")
             FlowRow {
                 game.datos.filter { it.scope !in o.scopesOff }.groupingBy { it.cat }.eachCount().forEach { (cat, n) ->
                     val on = cat !in o.catsOff
-                    Chip("${Bank.emojis[cat] ?: "❓"} $cat ($n)", on, "cat-$cat") {
+                    Chip("$cat ($n)", on, "cat-$cat", icon = categoryIcon(cat)) {
                         game.options = o.copy(catsOff = if (on) o.catsOff + cat else o.catsOff - cat)
                     }
                 }
             }
         }
         Spacer(Modifier.height(10.dp))
-        SwitchRow("Sonidos", "", game.sound, "sonido") { game.sound = it; game.saveConfig() }
+        SectionTitle("Pantalla")
+        FlowRow {
+            listOf(LookMode.AUTO to "Como el celular", LookMode.DIA to "Día", LookMode.NOCHE to "Noche").forEach { (l, label) ->
+                Chip(label, game.look == l, "pantalla-$l") { game.look = l; game.saveConfig() }
+            }
+        }
+        SwitchRow("Sonidos", "", game.sound, "sonido", R.drawable.i_sonido) { game.sound = it; game.saveConfig() }
     }
 }
 
 /** Encabezado: en qué pregunta van. */
 @Composable
-private fun Progress(m: Match, number: Int) {
+private fun Progress(m: Match, number: Int, cat: String) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("Pregunta $number de ${m.questions.size}", Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Icono(categoryIcon(cat), size = 26)
+        Text("Pregunta $number de ${m.questions.size}", Modifier.weight(1f).padding(start = 10.dp), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         if (number == m.questions.size) Text(
-            "Vale doble", color = Paper, fontWeight = FontWeight.Bold,
+            "Vale doble", color = OnInk, fontWeight = FontWeight.Bold,
             modifier = Modifier.background(Red, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
         )
     }
@@ -192,9 +203,9 @@ fun PassScreen(game: Game) {
     val p = m.player
     val who = m.players[p]
     Page(bottom = { BigButton("Soy $who", "soy") { game.open() } }) {
-        Progress(m, m.index + 1)
+        Progress(m, m.index + 1, m.question.cat)
         Spacer(Modifier.height(20.dp))
-        Text(m.question.text, fontSize = 30.sp, lineHeight = 37.sp, fontWeight = FontWeight.Black, modifier = Modifier.testTag("pregunta"))
+        Text(m.question.text, fontSize = 30.sp, lineHeight = 37.sp, fontFamily = Display, modifier = Modifier.testTag("pregunta"))
         if (m.answered == 0) Soft("Léanla en voz alta para todos.", Modifier.padding(top = 10.dp))
         Spacer(Modifier.height(30.dp))
         Card {
@@ -250,85 +261,133 @@ fun AnswerScreen(game: Game) {
             SectionTitle("¿Cuántos de los ${m.players.size} dijeron que sí?")
             Soft("Cuéntate a ti.")
         } else Eyes(look = (value ?: 50) / 100f, modifier = Modifier.fillMaxWidth().padding(top = 18.dp).height(110.dp))
-        Text(
-            value?.let { if (parche) "$it" else "$it %" } ?: "?",
-            Modifier.fillMaxWidth().padding(top = 6.dp).testTag("valor"),
-            fontSize = 76.sp, lineHeight = 84.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center,
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Step("−", "menos", value != null && value!! > 0) { set(value!! - 1) }
-            Ruler(m.max, value, modifier = Modifier.weight(1f)) { set(it) }
-            Step("+", "mas", value != null && value!! < m.max) { set(value!! + 1) }
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Step("−", "menos", "Bajar uno", value != null && value!! > 0) { set(value!! - 1) }
+            Text(
+                value?.let { if (parche) "$it" else "$it %" } ?: "?", Modifier.weight(1f).testTag("valor"),
+                fontSize = 76.sp, lineHeight = 84.sp, fontFamily = Display, textAlign = TextAlign.Center,
+            )
+            Step("+", "mas", "Subir uno", value != null && value!! < m.max) { set(value!! + 1) }
         }
+        Ruler(m.max, value) { set(it) }
         if (value == null) Soft("Toca o arrastra la regla.", Modifier.fillMaxWidth(), TextAlign.Center)
     }
 }
 
 @Composable
-private fun Step(text: String, tag: String, enabled: Boolean, onClick: () -> Unit) {
-    TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.width(52.dp).testTag(tag)) { Text(text, fontSize = 28.sp, fontWeight = FontWeight.Bold) }
+private fun Step(text: String, tag: String, desc: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(56.dp).clip(CircleShape).background(Shade).clickable(enabled = enabled, onClickLabel = desc, onClick = onClick).testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, fontSize = 32.sp, fontFamily = Display, color = if (enabled) Ink else InkSoft.copy(alpha = 0.45f)) }
 }
 
+/**
+ * El resultado, con suspenso: aparece la ficha de cada jugador, luego sube el dato real y al final salen los puntos.
+ * Un toque en la pantalla lo adelanta.
+ */
 @Composable
 fun RevealScreen(game: Game) {
     game.tick
     val m = game.match ?: return
     val r = remember { m.history.last() }
     val number = remember { m.index }
+    val final = remember { m.over }
     val parche = m.options.mode == Mode.PARCHE
     val fx = LocalFx.current
     val uri = LocalUriHandler.current
+    val view = LocalView.current
     val anim = remember { Animatable(0f) }
+    // Las fichas salen en el orden en que respondieron
+    val order = remember { m.players.indices.map { (it + number - 1) % m.players.size } }
+    var shown by remember { mutableIntStateOf(0) }
+    var counting by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf(false) }
-    val exact = r.best == 0
-    LaunchedEffect(Unit) {
-        fx?.play(Fx.REVELAR)
-        anim.animateTo(r.real.toFloat(), tween(1500, easing = FastOutSlowInEasing))
+    var skip by remember { mutableStateOf(false) }
+    LaunchedEffect(skip) {
+        if (done) return@LaunchedEffect
+        if (!skip) {
+            delay(450)
+            while (shown < order.size) {
+                shown++
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                delay(if (order.size > 5) 260 else 420)
+            }
+            delay(350)
+            counting = true
+            fx?.play(Fx.REVELAR)
+            anim.animateTo(r.real.toFloat(), tween(1600, easing = FastOutSlowInEasing))
+            delay(250)
+        } else {
+            shown = order.size
+            counting = true
+            anim.snapTo(r.real.toFloat())
+        }
         done = true
-        fx?.play(if (exact) Fx.DIANA else Fx.BIEN)
+        fx?.play(if (r.best == 0) Fx.DIANA else if (r.allFar) Fx.CERO else Fx.BIEN)
     }
-    Box {
+    Box(if (done) Modifier else Modifier.clickable(onClickLabel = "Adelantar") { skip = true }.testTag("adelantar")) {
         Page(bottom = {
-            BigButton(if (m.over) "Ver quién ganó" else "Siguiente pregunta", "siguiente", enabled = done) { game.next() }
+            BigButton(if (final) "Ver quién ganó" else "Siguiente pregunta", "siguiente", enabled = done) { game.next() }
         }) {
-            Progress(m, number)
+            Progress(m, number, r.question.cat)
             Text(r.question.text, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
-            val shown = anim.value.roundToInt()
-            Text(
-                if (parche) "$shown de ${r.max}" else "$shown %", Modifier.fillMaxWidth().padding(top = 8.dp).testTag("real"),
-                fontSize = 84.sp, lineHeight = 92.sp, fontWeight = FontWeight.Black, color = Red, textAlign = TextAlign.Center,
-            )
-            Ruler(r.max, marks = r.guesses.mapIndexed { i, g -> Mark(g, m.players[i], i) }, real = anim.value)
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Eyes(
+                    look = if (counting) anim.value / r.max else 0.5f, modifier = Modifier.width(92.dp).height(74.dp),
+                    mood = if (!done) Mood.NORMAL else if (r.best == 0) Mood.WOW else if (r.allFar) Mood.HMM else Mood.NORMAL,
+                )
+                val now = anim.value.roundToInt()
+                Text(
+                    if (!counting) "?" else if (parche) "$now de ${r.max}" else "$now %", Modifier.weight(1f).testTag("real"),
+                    fontSize = 72.sp, lineHeight = 80.sp, fontFamily = Display, color = Red, textAlign = TextAlign.Center,
+                )
+            }
+            Ruler(r.max, marks = r.guesses.mapIndexed { i, g -> Mark(g, m.players[i], i) }, visible = order.take(shown).toSet(),
+                real = if (counting) anim.value else null)
             if (done) {
-                Spacer(Modifier.height(8.dp))
-                Card {
-                    r.byDistance.forEach { p ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Badge(m.players[p], p)
-                            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                                Text(m.players[p], fontSize = 17.sp, fontWeight = if (r.closest(p)) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                val said = if (parche) "Dijo ${r.guesses[p]}" else "Dijo ${r.guesses[p]} %"
-                                Soft(when {
-                                    r.exact(p) -> "$said, ¡exacto!"
-                                    r.closest(p) -> "$said, el más cercano"
-                                    else -> "$said, le erró por ${abs(r.guesses[p] - r.real)}"
-                                })
-                            }
-                            Text("+${r.points[p]}", fontSize = 20.sp, fontWeight = FontWeight.Black)
-                        }
-                    }
-                }
+                Text(
+                    when {
+                        r.best == 0 -> "¡Exacto!"
+                        r.allFar -> "Nadie estuvo ni cerca"
+                        else -> "Más cerca: " + joinNames(r.guesses.indices.filter { r.closest(it) }.map { m.players[it] })
+                    },
+                    fontSize = 22.sp, lineHeight = 27.sp, fontFamily = Display, modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
+                )
+                RoundTable(m, r, final)
                 r.question.source?.let { s ->
                     Soft("Fuente: ${s.name}. ${s.country}, ${s.year}.", Modifier.padding(top = 12.dp).testTag("fuente"))
                     TextButton(onClick = { runCatching { uri.openUri(s.url) } }) { Text("Ver la encuesta", fontWeight = FontWeight.Bold) }
                 }
-                if (!m.over) {
-                    SectionTitle("Van así")
-                    Standings(m)
-                }
             }
         }
-        if (done && exact) Confetti()
+        if (done && r.best == 0) Confetti()
+    }
+}
+
+/**
+ * Una sola lista con lo de la ronda y el total, en el orden de la tabla general.
+ * En la última pregunta va por cercanía y sin totales, para no dañar la sorpresa del final.
+ */
+@Composable
+private fun RoundTable(m: Match, r: Round, final: Boolean) {
+    val parche = m.options.mode == Mode.PARCHE
+    val rows = remember { if (final) r.byDistance.map { Standing(it, 0, 0) } else m.standings() }
+    Card {
+        rows.forEach { s ->
+            val p = s.player
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!final) Text("${s.rank}", Modifier.width(24.dp), fontSize = 18.sp, fontFamily = Display)
+                Badge(m.players[p], p)
+                Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                    Text(m.players[p], fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        fontWeight = if (r.closest(p)) FontWeight.Bold else FontWeight.Normal)
+                    Soft("Dijo ${r.guesses[p]}" + (if (parche) "" else " %") + if (r.exact(p)) ", exacto" else ", le erró por ${abs(r.guesses[p] - r.real)}")
+                }
+                Text("+${r.points[p]}", fontSize = 18.sp, fontFamily = Display, color = if (r.points[p] > 0) Red else InkSoft)
+                if (!final) Text("${s.points}", Modifier.width(62.dp), fontSize = 21.sp, fontFamily = Display, textAlign = TextAlign.End)
+            }
+        }
     }
 }
 
@@ -337,10 +396,10 @@ private fun Standings(m: Match) {
     Card {
         m.standings().forEach { s ->
             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${s.rank}", Modifier.width(26.dp), fontSize = 18.sp, fontWeight = FontWeight.Black)
+                Text("${s.rank}", Modifier.width(26.dp), fontSize = 18.sp, fontFamily = Display)
                 Badge(m.players[s.player], s.player)
                 Text(m.players[s.player], Modifier.weight(1f).padding(horizontal = 12.dp), fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${s.points}", fontSize = 19.sp, fontWeight = FontWeight.Black)
+                Text("${s.points}", fontSize = 19.sp, fontFamily = Display)
             }
         }
     }
@@ -365,7 +424,7 @@ fun EndScreen(game: Game) {
             Eyes(look = 0.5f, modifier = Modifier.fillMaxWidth().height(120.dp))
             Spacer(Modifier.height(12.dp))
             Text(if (w.size == 1) "El mejor ojo es de" else "Empate entre", fontSize = 19.sp)
-            Text(joinNames(w.map { m.players[it] }), fontSize = 44.sp, lineHeight = 48.sp, fontWeight = FontWeight.Black, color = Red, modifier = Modifier.testTag("ganador"))
+            Text(joinNames(w.map { m.players[it] }), fontSize = 44.sp, lineHeight = 48.sp, fontFamily = Display, color = Red, modifier = Modifier.testTag("ganador"))
             Spacer(Modifier.height(14.dp))
             Standings(m)
             SectionTitle("Las respuestas")

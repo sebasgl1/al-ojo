@@ -44,16 +44,21 @@ data class Options(
 object Scoring {
     const val EXACT = 50
     const val CLOSEST = 25
+    /** Lo que resta cada 1 % de diferencia. */
+    const val PER_PERCENT = 3
+    /** Lo que resta cada persona de diferencia en "Nuestro parche". */
+    const val PER_PERSON = 25
 
     /**
-     * Puntos de cada jugador: 100 menos la diferencia (en puntos porcentuales), más 50 si dio exacto,
-     * o más 25 si fue el más cercano sin dar exacto. Los empatados ganan lo mismo. [double] duplica todo.
+     * Puntos de cada jugador: 100 menos [penalty] por cada unidad de diferencia (nunca menos de 0), más 50 si dio
+     * exacto, o más 25 si fue el más cercano sin dar exacto. Los empatados ganan lo mismo. [double] duplica todo.
+     * Con 3 puntos por cada 1 % no sirve el truco de responder siempre 50.
      */
-    fun points(guesses: List<Int>, real: Int, max: Int, double: Boolean): List<Int> {
+    fun points(guesses: List<Int>, real: Int, penalty: Int, double: Boolean): List<Int> {
         val best = guesses.minOf { abs(it - real) }
         return guesses.map { g ->
             val d = abs(g - real)
-            val base = 100 - (100.0 * d / max).roundToInt()
+            val base = maxOf(0, 100 - penalty * d)
             val bonus = if (d == 0) EXACT else if (d == best) CLOSEST else 0
             (base + bonus) * if (double) 2 else 1
         }
@@ -62,6 +67,8 @@ object Scoring {
 
 data class Round(val question: Question, val real: Int, val max: Int, val guesses: List<Int>, val points: List<Int>, val double: Boolean) {
     val best = guesses.minOf { abs(it - real) }
+    /** Todos quedaron lejos (más de 25 puntos, o de la cuarta parte del grupo). */
+    val allFar get() = best * 4 > max
     /** Jugadores del más cercano al más lejano. */
     val byDistance get() = guesses.indices.sortedBy { abs(guesses[it] - real) }
     fun exact(player: Int) = guesses[player] == real
@@ -100,7 +107,7 @@ class Match(val options: Options, val questions: List<Question>) {
         val real = if (options.mode == Mode.PARCHE) yes.values.count { it } else question.percent.roundToInt()
         val all = players.indices.map { guesses.getValue(it) }
         val dbl = last
-        val r = Round(question, real, max, all, Scoring.points(all, real, max, dbl), dbl)
+        val r = Round(question, real, max, all, Scoring.points(all, real, if (options.mode == Mode.PARCHE) Scoring.PER_PERSON else Scoring.PER_PERCENT, dbl), dbl)
         history += r
         guesses.clear()
         yes.clear()   // en "Nuestro parche" solo queda el total, nunca quién dijo qué
@@ -118,11 +125,24 @@ class Match(val options: Options, val questions: List<Question>) {
 
     companion object {
         /**
-         * Escoge las preguntas: primero las que nunca han salido (al azar), luego las que salieron hace más tiempo,
-         * y las ordena para que no queden dos seguidas de la misma categoría si se puede.
+         * Escoge las preguntas: primero las que nunca han salido, repartidas parejo entre Colombia y otros países
+         * y entre categorías; si ya salieron todas, vuelven las que salieron hace más tiempo. Luego las ordena para
+         * que no queden dos seguidas de la misma categoría, si se puede.
          */
         fun pick(bank: List<Question>, o: Options, seen: Map<String, Long>, rnd: Random = Random.Default): List<Question> {
-            val pool = bank.filter { o.allows(it) }.shuffled(rnd).sortedBy { seen[it.id] ?: 0L }.take(o.count).toMutableList()
+            val rest = bank.filter { o.allows(it) }.shuffled(rnd).toMutableList()
+            val chosen = mutableListOf<Question>()
+            while (chosen.size < o.count && rest.isNotEmpty()) {
+                val next = rest.minWith(compareBy(
+                    { it.id in seen },
+                    { q -> chosen.count { it.scope == q.scope } },
+                    { seen[it.id] ?: 0L },
+                    { q -> chosen.count { it.cat == q.cat } },
+                ))
+                chosen += next
+                rest -= next
+            }
+            val pool = chosen.shuffled(rnd).toMutableList()
             val out = mutableListOf<Question>()
             while (pool.isNotEmpty()) {
                 val left = pool.groupingBy { it.cat }.eachCount()
