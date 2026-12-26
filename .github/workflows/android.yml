@@ -45,7 +45,9 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
+            adb logcat -G 16M
             ./gradlew connectedDebugAndroidTest --stacktrace || (adb logcat -d -b crash; adb logcat -d -t 400 | grep -iE "AndroidRuntime|alojo|TestRunner|FATAL" | tail -150; exit 1)
+            adb logcat -d -v raw -s FOTO:I | sed "s/^/FOTO>/"
             adb install -r app/build/outputs/apk/release/app-release.apk
             adb shell am start -W -n io.github.sebasgl1.alojo/.MainActivity
             sleep 3

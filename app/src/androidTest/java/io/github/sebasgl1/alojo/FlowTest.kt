@@ -1,6 +1,9 @@
 package io.github.sebasgl1.alojo
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.util.Base64
+import android.util.Log
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -16,6 +19,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
 
 /** Juega partidas completas pasando el celular. */
 @RunWith(AndroidJUnit4::class)
@@ -36,8 +40,21 @@ class FlowTest {
         rule.waitForIdle()
     }
 
+    /** Deja una foto de la pantalla en el registro (etiqueta FOTO), para revisar el diseño sin guardar archivos. */
+    private fun photo(name: String) {
+        rule.waitForIdle()
+        Thread.sleep(400)
+        val full = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: return
+        val small = Bitmap.createScaledBitmap(full.copy(Bitmap.Config.ARGB_8888, false), 400, 400 * full.height / full.width, true)
+        val out = ByteArrayOutputStream()
+        small.compress(Bitmap.CompressFormat.JPEG, 70, out)
+        Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP).chunked(3000).forEachIndexed { i, c -> Log.i("FOTO", "$name|$i|$c") }
+    }
+
     private fun play(parche: Boolean) {
+        val m = if (parche) "parche" else "datos"
         ActivityScenario.launch(MainActivity::class.java).use {
+            wait("play"); if (!parche) photo("01-inicio")
             tap("play")
             listOf("Ana", "Luis", "Inés").forEach { n ->
                 wait("nombre")
@@ -46,22 +63,26 @@ class FlowTest {
             }
             if (parche) tap("modo-parche") else tap("pantalla-NOCHE")
             tap("preguntas-5")
+            photo("02-ajustes-$m")
             tap("start")
-            repeat(5) {
+            repeat(5) { round ->
                 repeat(3) { i ->
+                    wait("soy"); if (round == 0 && i == 0) photo("03-pasar-$m")
                     tap("soy")
                     if (parche) tap(if (i == 0) "no" else "si")
                     wait("regla")
                     runCatching { rule.onNodeWithTag("regla").performScrollTo() }
                     rule.onNodeWithTag("regla").performTouchInput { down(center); up() }
                     tap("mas")
+                    if (round == 0 && i == 0) photo("04-respuesta-$m")
                     tap("guardar")
                 }
                 wait("real")
                 rule.waitUntil(15000) { rule.onAllNodes(hasTestTag("siguiente") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+                if (round == 0 || round == 4) photo("05-resultado-$m-$round")
                 tap("siguiente")
             }
-            wait("ganador")
+            wait("ganador"); photo("06-final-$m")
             tap("otra-vez")
             wait("soy")
         }
