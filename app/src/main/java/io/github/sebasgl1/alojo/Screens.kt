@@ -49,7 +49,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -80,7 +79,11 @@ fun HowToScreen(game: Game) {
             "Cada uno responde en secreto" to "Pásenlo de mano en mano. Cada quien mueve la regla hasta el porcentaje que cree y lo guarda sin mostrarlo.",
             "Se ve el dato real" to "La app muestra la cifra de la encuesta, con su fuente y su año, y dónde quedó cada uno.",
             "Los puntos" to "Empiezas con 100 y pierdes 3 por cada 1 % de error. El más cercano suma 25 más; si da exacto, suma 50 en vez de 25. La última pregunta vale doble.",
-            "Nuestro parche" to "Otro modo, sin encuestas: cada uno dice en secreto si ha hecho algo y adivina cuántos del grupo dijeron que sí. La app muestra el total y nunca quién dijo qué, y cada persona de diferencia te resta 25 puntos. En grupos pequeños puede ser fácil deducirlo. También pueden escribir sus propias preguntas.",
+            "El mundo y nosotros" to "Además de adivinar el dato, cada uno responde la misma pregunta en secreto. Al final se ve cómo salió el grupo frente a la encuesta.",
+            "¿Ellos o ellas?" to "¿Quiénes dijeron más que sí, y por cuántos puntos? Cada punto de error resta 5. Si fallas a quiénes son más, te quedas en 0.",
+            "¿Más o menos?" to "Sale un porcentaje falso y dices si el real es mayor o menor. Acertar da 100. Si te la juegas, ganas 200 o pierdes 150.",
+            "Datos chismosos" to "Las encuestas de apps de citas o de redes llevan ese sello: son divertidas, pero poco confiables. Se pueden apagar.",
+            "Nuestro parche" to "Sin encuestas: cada uno dice en secreto si ha hecho algo y adivina cuántos del grupo dijeron que sí. La app muestra el total y nunca quién dijo qué, y cada persona de diferencia te resta 25 puntos. En grupos pequeños puede ser fácil deducirlo. También pueden escribir sus propias preguntas.",
         ).forEach { (t, d) ->
             Card(Modifier.padding(bottom = 10.dp)) {
                 Text(t, fontWeight = FontWeight.Bold, fontSize = 18.sp)
@@ -106,8 +109,8 @@ fun SetupScreen(game: Game) {
         val missing = o.minPlayers - o.players.size - if (pending) 1 else 0
         val hint = when {
             missing > 0 -> if (missing == 1) "Falta 1 jugador para empezar." else "Faltan $missing jugadores para empezar."
-            available == 0 -> "Escojan al menos una categoría con preguntas."
-            available < o.count -> (if (parche) "Solo hay" else "Con esas categorías solo hay") + if (available == 1) " 1 pregunta." else " $available preguntas."
+            available == 0 -> "Con esos filtros no hay preguntas."
+            available < o.count -> (if (parche) "Solo hay" else "Con esos filtros solo hay") + if (available == 1) " 1 pregunta." else " $available preguntas."
             else -> null
         }
         if (hint != null) Text(hint, Modifier.fillMaxWidth().padding(bottom = 8.dp), textAlign = TextAlign.Center)
@@ -144,23 +147,22 @@ fun SetupScreen(game: Game) {
         if (o.players.size > 2) Soft("Con la flecha, pónganlos en el orden en que están sentados.", Modifier.padding(top = 6.dp))
 
         SectionTitle("Modo")
-        FlowRow {
-            Chip("Datos reales", !parche, "modo-datos", icon = R.drawable.i_datos) { focus.clearFocus(); game.options = o.copy(mode = Mode.DATOS) }
-            Chip("Nuestro parche", parche, "modo-parche", icon = R.drawable.i_parche) { focus.clearFocus(); game.options = o.copy(mode = Mode.PARCHE) }
-        }
-        Soft(
-            if (parche) "Cada uno responde sí o no en secreto y adivina cuántos dijeron que sí. Mínimo 3; mejor con 4 o más."
-            else "Adivinen el porcentaje real de encuestas publicadas."
-        )
+        listOf(
+            Mode.DATOS to "Adivinen el porcentaje real de una encuesta.",
+            Mode.COMBO to "Adivinan el dato, responden lo mismo en secreto y se comparan. Mínimo 3.",
+            Mode.GENERO to "¿Quiénes dijeron más que sí, y por cuánto?",
+            Mode.MASMENOS to "Sale un porcentaje falso. El real, ¿es mayor o menor?",
+            Mode.PARCHE to "Adivinen cuántos del grupo dijeron que sí. Mínimo 3.",
+        ).forEach { (mode, desc) -> ModeRow(mode, desc, o.mode == mode) { focus.clearFocus(); game.options = o.copy(mode = mode) } }
 
         SectionTitle("Preguntas")
         FlowRow { Options.COUNTS.forEach { n -> Chip("$n", o.count == n, "preguntas-$n") { focus.clearFocus(); game.options = o.copy(count = n) } } }
 
-        if (parche) {
-            Spacer(Modifier.height(10.dp))
-            SwitchRow("Picantes", "Exes, tusas y secretos. Para adultos.", o.spicy, "picante", R.drawable.i_fuego) { game.options = o.copy(spicy = it) }
-            OwnQuestions(game)
-        } else {
+        Spacer(Modifier.height(10.dp))
+        SwitchRow("Picantes", "Exes, infidelidades y secretos. Para adultos.", o.spicy, "picante", R.drawable.i_fuego) { game.options = o.copy(spicy = it) }
+        if (parche) OwnQuestions(game)
+        else {
+            SwitchRow("Datos chismosos", "Encuestas de apps y redes: divertidas, pero poco confiables.", o.gossip, "chismes", R.drawable.i_chisme) { game.options = o.copy(gossip = it) }
             SectionTitle("De dónde")
             FlowRow {
                 listOf(Triple(Bank.CO, "Colombia", R.drawable.i_pin), Triple(Bank.MUNDO, "Otros países", R.drawable.i_mundo)).forEach { (id, label, icon) ->
@@ -169,10 +171,11 @@ fun SetupScreen(game: Game) {
                 }
             }
             SectionTitle("Categorías")
-            val cats = game.datos.filter { it.scope !in o.scopesOff }.groupingBy { it.cat }.eachCount()
+            val cats = game.bank(o).filter { o.inTone(it) }.groupingBy { it.cat }.eachCount()
             Row {
                 GhostChip("Todas", "cats-todas") { game.options = o.copy(catsOff = emptySet()) }
                 GhostChip("Ninguna", "cats-ninguna") { game.options = o.copy(catsOff = Bank.cats) }
+                GhostChip("Solo amor", "cats-amor") { game.options = o.copy(catsOff = Bank.cats - Bank.love) }
             }
             FlowRow {
                 cats.forEach { (cat, n) ->
@@ -262,6 +265,8 @@ fun QuestionScreen(game: Game) {
         Progress(m, number, q.cat)
         Spacer(Modifier.height(24.dp))
         Text(q.text, fontSize = 36.sp, lineHeight = 43.sp, fontFamily = Display, modifier = Modifier.testTag("pregunta"))
+        if (m.options.mode == Mode.MASMENOS) Text("¿Más o menos de ${m.hint} %?", Modifier.padding(top = 18.dp), fontSize = 30.sp, lineHeight = 36.sp, fontFamily = Display, color = Red)
+        if (q.gossip) GossipSeal(Modifier.padding(top = 16.dp))
         Soft("Muéstrenla o léanla en voz alta. Nadie diga su respuesta todavía.", Modifier.padding(top = 16.dp))
     }
 }
@@ -292,21 +297,25 @@ fun AnswerScreen(game: Game) {
     // Se fija al entrar: al guardar, el turno ya es de otro mientras esta pantalla se desvanece
     val who = remember { m.players[m.player] }
     val q = remember { m.question }
-    val parche = m.options.mode == Mode.PARCHE
+    val mode = m.options.mode
+    val parche = mode == Mode.PARCHE
+    val hint = remember { m.hint }
     val view = LocalView.current
     val fx = LocalFx.current
     var value by remember { mutableStateOf<Int?>(null) }
     var yes by remember { mutableStateOf<Boolean?>(null) }
+    var risk by remember { mutableStateOf(false) }
     var sent by remember { mutableStateOf(false) }
     fun set(v: Int) {
         val n = v.coerceIn(0, m.max)
         if (n != value) { value = n; if (m.max < 100 || n % 5 == 0) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
     }
+    val ready = value != null && (!mode.asksYes || yes != null) && (mode != Mode.GENERO || value != Gap.EVEN)
     Page(bottom = {
-        BigButton("Guardar mi respuesta", "guardar", enabled = !sent && value != null && (!parche || yes != null)) {
+        BigButton("Guardar mi respuesta", "guardar", enabled = !sent && ready) {
             sent = true
             fx?.play(Fx.BLOQUEAR)
-            game.answer(value!!, yes)
+            game.answer(value!! + if (risk) Bet.RISK else 0, yes)
         }
         TextButton(onClick = { game.screen = Screen.PASS }, enabled = !sent, modifier = Modifier.fillMaxWidth().testTag("no-soy")) {
             Text("No soy $who, volver", color = InkSoft)
@@ -315,24 +324,52 @@ fun AnswerScreen(game: Game) {
         Text(q.text, fontSize = 21.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold)
         if (parche) {
             Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth()) {
-                Chip("Sí", yes == true, "si", Modifier.weight(1f)) { yes = true }
-                Chip("No", yes == false, "no", Modifier.weight(1f)) { yes = false }
-            }
+            YesNo(yes) { yes = it }
             Soft("Nadie va a ver tu respuesta, solo el total.")
             SectionTitle("¿Cuántos de los ${m.players.size} dijeron que sí?")
             Soft("Cuéntate a ti.")
-        } else Eyes(look = (value ?: 50) / 100f, modifier = Modifier.fillMaxWidth().padding(top = 18.dp).height(110.dp))
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Step("−", "menos", "Bajar uno", value != null && value!! > 0) { set(value!! - 1) }
-            Text(
-                value?.let { if (parche) "$it" else "$it %" } ?: "?", Modifier.weight(1f).testTag("valor"),
-                fontSize = 76.sp, lineHeight = 84.sp, fontFamily = Display, textAlign = TextAlign.Center,
-            )
-            Step("+", "mas", "Subir uno", value != null && value!! < m.max) { set(value!! + 1) }
         }
-        Ruler(m.max, value) { set(it) }
-        if (value == null) Soft("Toca o arrastra la regla.", Modifier.fillMaxWidth(), TextAlign.Center)
+        if (mode == Mode.MASMENOS) {
+            Text("¿Más o menos de $hint %?", Modifier.padding(top = 18.dp, bottom = 14.dp), fontSize = 34.sp, lineHeight = 40.sp, fontFamily = Display, color = Red)
+            Row(Modifier.fillMaxWidth()) {
+                Chip("Menos", value == Bet.MENOS, "menos-de", Modifier.weight(1f)) { set(Bet.MENOS) }
+                Chip("Más", value == Bet.MAS, "mas-de", Modifier.weight(1f)) { set(Bet.MAS) }
+            }
+            Spacer(Modifier.height(10.dp))
+            SwitchRow("Me la juego", "Ganas ${Bet.RISK_WIN} si aciertas y pierdes ${-Bet.RISK_LOSE} si no.", risk, "riesgo", R.drawable.i_golpe) { risk = it }
+        } else {
+            if (mode == Mode.DATOS || mode == Mode.GENERO) Eyes(look = (value ?: 50) / 100f, modifier = Modifier.fillMaxWidth().padding(top = 18.dp).height(if (mode == Mode.DATOS) 110.dp else 80.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                val v = value
+                Step("−", "menos", "Bajar uno", v != null && v > 0) { set(value!! - 1) }
+                Text(
+                    if (v == null) "?" else when (mode) { Mode.PARCHE -> "$v"; Mode.GENERO -> Gap.text(v).replace(", ", "\n"); else -> "$v %" },
+                    Modifier.weight(1f).testTag("valor"), fontSize = if (mode == Mode.GENERO) 38.sp else 76.sp, lineHeight = if (mode == Mode.GENERO) 42.sp else 84.sp,
+                    fontFamily = Display, textAlign = TextAlign.Center,
+                )
+                Step("+", "mas", "Subir uno", v != null && v < m.max) { set(value!! + 1) }
+            }
+            Ruler(m.max, value, gap = mode == Mode.GENERO) { set(it) }
+            if (value == null) Soft(
+                if (mode == Mode.GENERO) "Arrastra hacia quienes creas que son más. Entre más lejos, más diferencia." else "Toca o arrastra la regla.",
+                Modifier.fillMaxWidth(), TextAlign.Center,
+            )
+        }
+        if (mode == Mode.COMBO) {
+            SectionTitle("¿Y tú?")
+            Text(q.personal, fontSize = 18.sp, lineHeight = 24.sp)
+            Spacer(Modifier.height(10.dp))
+            YesNo(yes) { yes = it }
+            Soft("Nadie va a ver tu respuesta, solo el total.")
+        }
+    }
+}
+
+@Composable
+private fun YesNo(yes: Boolean?, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth()) {
+        Chip("Sí", yes == true, "si", Modifier.weight(1f)) { onChange(true) }
+        Chip("No", yes == false, "no", Modifier.weight(1f)) { onChange(false) }
     }
 }
 
@@ -355,11 +392,14 @@ fun RevealScreen(game: Game) {
     val r = remember { m.history.last() }
     val number = remember { m.index }
     val final = remember { m.over }
-    val parche = m.options.mode == Mode.PARCHE
+    val mode = r.mode
+    // Hasta dónde sube el número: en "¿Más o menos?" es el porcentaje real
+    val target = remember { if (mode == Mode.MASMENOS) r.question.percent.roundToInt() else r.real }
+    val scale = if (mode == Mode.PARCHE) r.max else 100
     val fx = LocalFx.current
     val uri = LocalUriHandler.current
     val view = LocalView.current
-    val anim = remember { Animatable(0f) }
+    val anim = remember { Animatable(if (mode == Mode.GENERO) Gap.EVEN.toFloat() else 0f) }
     // Las fichas salen en el orden en que respondieron
     val order = remember { m.players.indices.map { (it + number - 1) % m.players.size } }
     var shown by remember { mutableIntStateOf(0) }
@@ -370,7 +410,7 @@ fun RevealScreen(game: Game) {
         if (done) return@LaunchedEffect
         if (!skip) {
             delay(450)
-            while (shown < order.size) {
+            while (mode != Mode.MASMENOS && shown < order.size) {
                 shown++
                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 delay(if (order.size > 5) 260 else 420)
@@ -378,15 +418,15 @@ fun RevealScreen(game: Game) {
             delay(350)
             counting = true
             fx?.play(Fx.REVELAR)
-            anim.animateTo(r.real.toFloat(), tween(1600, easing = FastOutSlowInEasing))
+            anim.animateTo(target.toFloat(), tween(1600, easing = FastOutSlowInEasing))
             delay(250)
         } else {
             shown = order.size
             counting = true
-            anim.snapTo(r.real.toFloat())
+            anim.snapTo(target.toFloat())
         }
         done = true
-        fx?.play(if (r.best == 0) Fx.DIANA else if (r.allFar) Fx.CERO else Fx.BIEN)
+        fx?.play(if (r.best == 0 && mode != Mode.MASMENOS) Fx.DIANA else if (r.allFar) Fx.CERO else Fx.BIEN)
     }
     Box(if (done) Modifier else Modifier.clickable(onClickLabel = "Adelantar") { skip = true }.testTag("adelantar")) {
         Page(bottom = {
@@ -396,34 +436,52 @@ fun RevealScreen(game: Game) {
             Text(r.question.text, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Eyes(
-                    look = if (counting) anim.value / r.max else 0.5f, modifier = Modifier.width(92.dp).height(74.dp),
+                    look = if (counting) anim.value / scale else 0.5f, modifier = Modifier.width(92.dp).height(74.dp),
                     mood = if (!done) Mood.NORMAL else if (r.best == 0) Mood.WOW else if (r.allFar) Mood.HMM else Mood.NORMAL,
                 )
                 val now = anim.value.roundToInt()
                 Text(
-                    if (!counting) "?" else if (parche) "$now de ${r.max}" else "$now %", Modifier.weight(1f).padding(start = 12.dp).testTag("real"),
-                    fontSize = if (parche) 56.sp else 72.sp, lineHeight = 80.sp, fontFamily = Display, color = Red, textAlign = TextAlign.Center,
+                    if (!counting) "?" else when (mode) { Mode.PARCHE -> "$now de ${r.max}"; Mode.GENERO -> Gap.text(now).replace(", ", "\n"); else -> "$now %" },
+                    Modifier.weight(1f).padding(start = 12.dp).testTag("real"),
+                    fontSize = when (mode) { Mode.PARCHE -> 56.sp; Mode.GENERO -> 38.sp; else -> 72.sp }, lineHeight = if (mode == Mode.GENERO) 42.sp else 80.sp,
+                    fontFamily = Display, color = Red, textAlign = TextAlign.Center,
                 )
             }
-            Ruler(r.max, marks = r.guesses.mapIndexed { i, g -> Mark(g, m.players[i], m.badges[i], i) }, visible = order.take(shown).toSet(),
-                real = if (counting) anim.value else null)
+            // En "¿Más o menos?" la regla muestra el porcentaje falso y el real
+            if (mode == Mode.MASMENOS) {
+                Soft("Decíamos ${r.hint} %.", Modifier.fillMaxWidth(), TextAlign.Center)
+                Ruler(100, r.hint, real = if (counting) anim.value else null)
+            } else Ruler(r.max, marks = r.guesses.mapIndexed { i, g -> Mark(g, m.players[i], m.badges[i], i) }, visible = order.take(shown).toSet(),
+                real = if (counting) anim.value else null, gap = mode == Mode.GENERO)
             if (done) {
+                val closest = joinNames(r.guesses.indices.filter { r.closest(it) }.map { m.players[it] })
                 Text(
                     when {
+                        mode == Mode.MASMENOS -> if (r.best > 0) "Nadie acertó" else if (r.guesses.indices.all { r.exact(it) }) "¡Todos acertaron!" else "Acertó: $closest"
+                        mode == Mode.GENERO && r.points.all { it == 0 } -> "Nadie acertó quiénes son más"
                         r.best == 0 -> "¡Exacto!"
                         r.allFar -> "Nadie estuvo ni cerca"
-                        else -> "Más cerca: " + joinNames(r.guesses.indices.filter { r.closest(it) }.map { m.players[it] })
+                        else -> "Más cerca: $closest"
                     },
                     fontSize = 22.sp, lineHeight = 27.sp, fontFamily = Display, modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
                 )
+                if (mode == Mode.GENERO) Text("Ellas ${r.question.women.roundToInt()} %, ellos ${r.question.men.roundToInt()} %", Modifier.padding(bottom = 10.dp), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                if (mode == Mode.COMBO) {
+                    val here = (100f * r.yes / m.players.size).roundToInt()
+                    Card(Modifier.padding(bottom = 10.dp).testTag("nosotros")) {
+                        Text("Y en este grupo: ${r.yes} de ${m.players.size}", fontSize = 20.sp, fontFamily = Display)
+                        Soft("${r.question.personal} Dijo que sí el $here %, y en la encuesta fue el ${r.question.percent.roundToInt()} %.", Modifier.padding(top = 4.dp))
+                    }
+                }
                 RoundTable(m, r, final)
+                if (r.question.gossip) GossipSeal(Modifier.padding(top = 12.dp))
                 r.question.source?.let { s ->
                     Soft("Fuente: ${s.name}. ${s.country}, ${s.year}.", Modifier.padding(top = 12.dp).testTag("fuente"))
                     TextButton(onClick = { runCatching { uri.openUri(s.url) } }) { Text("Ver la encuesta", fontWeight = FontWeight.Bold) }
                 }
             }
         }
-        if (done && r.best == 0) Confetti()
+        if (done && r.best == 0 && mode != Mode.MASMENOS) Confetti()
     }
 }
 
@@ -433,7 +491,6 @@ fun RevealScreen(game: Game) {
  */
 @Composable
 private fun RoundTable(m: Match, r: Round, final: Boolean) {
-    val parche = m.options.mode == Mode.PARCHE
     val rows = remember { if (final) r.byDistance.map { Standing(it, 0, 0) } else m.standings() }
     Card {
         rows.forEach { s ->
@@ -444,12 +501,12 @@ private fun RoundTable(m: Match, r: Round, final: Boolean) {
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                     Text(m.players[p], fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         fontWeight = if (r.closest(p)) FontWeight.Bold else FontWeight.Normal)
-                    Soft("${r.guesses[p]}" + (if (parche) "" else " %") + if (r.exact(p)) ", exacto" else ", por ${abs(r.guesses[p] - r.real)}")
+                    Soft(r.said(p))
                 }
                 // El total y, debajo, lo que sumó en esta pregunta
                 Column(horizontalAlignment = Alignment.End) {
                     if (!final) Text("${s.points}", fontSize = 21.sp, fontFamily = Display)
-                    Text("+${r.points[p]}", fontSize = if (final) 20.sp else 15.sp, fontFamily = Display, color = if (r.points[p] > 0) Red else InkSoft)
+                    Text(if (r.points[p] < 0) "−${-r.points[p]}" else "+${r.points[p]}", fontSize = if (final) 20.sp else 15.sp, fontFamily = Display, color = if (r.points[p] > 0) Red else InkSoft)
                 }
             }
         }
@@ -515,7 +572,11 @@ fun EndScreen(game: Game) {
                     Text(r.question.text, fontSize = 15.sp, lineHeight = 20.sp)
                     val best = joinNames(r.guesses.indices.filter { r.closest(it) }.map { m.players[it] })
                     Text(
-                        (if (m.options.mode == Mode.PARCHE) "${r.real} de ${r.max}" else "${r.real} %") + " · Más cerca: $best",
+                        r.truth + when {
+                            r.mode != Mode.MASMENOS -> ". Más cerca: $best"
+                            r.best > 0 -> ". Nadie acertó"
+                            else -> ". Acertó: $best"
+                        },
                         fontSize = 15.sp, fontWeight = FontWeight.Bold,
                     )
                 }

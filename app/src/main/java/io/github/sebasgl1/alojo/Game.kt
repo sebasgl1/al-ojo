@@ -25,9 +25,12 @@ enum class Screen {
 class Game(ctx: Context) {
     private val prefs = ctx.getSharedPreferences("alojo", Context.MODE_PRIVATE)
     private fun asset(ctx: Context, name: String) = ctx.assets.open(name).bufferedReader().use { it.readText() }
-    val datos = Bank.datos(asset(ctx, "preguntas.json"))
+    private val json = asset(ctx, "preguntas.json")
+    val datos = Bank.datos(json)
+    private val genero = Bank.genero(json)
+    private val combo = datos.filter { it.personal.isNotEmpty() }
     val parche = Bank.parche(asset(ctx, "parche.json"))
-    private val byId = (datos + parche).associateBy { it.id }
+    private val byId = (datos + genero + parche).associateBy { it.id }
 
     var screen by mutableStateOf(Screen.HOME)
     var options by mutableStateOf(Options())
@@ -50,7 +53,12 @@ class Game(ctx: Context) {
         loadState()
     }
 
-    fun bank(o: Options = options) = if (o.mode == Mode.PARCHE) own + parche else datos
+    fun bank(o: Options = options) = when (o.mode) {
+        Mode.PARCHE -> own + parche
+        Mode.GENERO -> genero
+        Mode.COMBO -> combo
+        else -> datos
+    }
     fun available(o: Options = options) = bank(o).count { o.allows(it) }
 
     fun isTaken(name: String) = options.players.any { it.equals(name.trim(), ignoreCase = true) }
@@ -153,20 +161,23 @@ class Game(ctx: Context) {
         val m = match ?: return
         val h = JSONArray()
         m.history.forEach { r ->
-            h.put(JSONObject().put("real", r.real).put("g", JSONArray(r.guesses)).put("p", JSONArray(r.points)).put("x2", r.double))
+            h.put(JSONObject().put("real", r.real).put("g", JSONArray(r.guesses)).put("p", JSONArray(r.points)).put("x2", r.double)
+                .put("yes", r.yes).put("hint", r.hint))
         }
         prefs.edit().putString("state", JSONObject().put("opts", optionsJson(m.options))
-            .put("qs", JSONArray(m.questions.map { it.id })).put("skipped", m.skipped).put("history", h).toString()).apply()
+            .put("qs", JSONArray(m.questions.map { it.id })).put("skipped", m.skipped).put("hints", JSONArray(m.hints)).put("history", h).toString()).apply()
     }
 
     private fun loadState() {
         val raw = prefs.getString("state", null) ?: return
         runCatching {
             val o = JSONObject(raw)
-            val m = Match(optionsOf(o.getJSONObject("opts")), strings(o.getJSONArray("qs")).map { Question.ownFromId(it) ?: byId.getValue(it) }, o.optBoolean("skipped"))
+            val m = Match(optionsOf(o.getJSONObject("opts")), strings(o.getJSONArray("qs")).map { Question.ownFromId(it) ?: byId.getValue(it) }, o.optBoolean("skipped"),
+                o.optJSONArray("hints")?.let { ints(it) })
             val h = o.getJSONArray("history")
             for (i in 0 until h.length()) h.getJSONObject(i).let { r ->
-                m.history += Round(m.questions[i], r.getInt("real"), m.max, ints(r.getJSONArray("g")), ints(r.getJSONArray("p")), r.getBoolean("x2"))
+                m.history += Round(m.questions[i], r.getInt("real"), m.max, ints(r.getJSONArray("g")), ints(r.getJSONArray("p")), r.getBoolean("x2"),
+                    m.options.mode, r.optInt("yes"), r.optInt("hint"))
             }
             match = m   // también si ya terminó: así no se pierde el resultado si se cerró la app antes de verlo
         }.onFailure { prefs.edit().remove("state").apply() }
@@ -193,12 +204,12 @@ class Game(ctx: Context) {
 
     private fun optionsJson(o: Options) = JSONObject().put("players", JSONArray(o.players)).put("count", o.count)
         .put("mode", o.mode.name).put("catsOff", JSONArray(o.catsOff.toList())).put("scopesOff", JSONArray(o.scopesOff.toList()))
-        .put("spicy", o.spicy).put("onlyOwn", o.onlyOwn)
+        .put("spicy", o.spicy).put("onlyOwn", o.onlyOwn).put("gossip", o.gossip)
 
     private fun optionsOf(j: JSONObject) = Options(
         players = strings(j.getJSONArray("players")), count = j.getInt("count"), mode = Mode.valueOf(j.getString("mode")),
         catsOff = strings(j.getJSONArray("catsOff")).toSet(), scopesOff = strings(j.getJSONArray("scopesOff")).toSet(),
-        spicy = j.getBoolean("spicy"), onlyOwn = j.optBoolean("onlyOwn"),
+        spicy = j.getBoolean("spicy"), onlyOwn = j.optBoolean("onlyOwn"), gossip = j.optBoolean("gossip", true),
     )
 
     private fun strings(a: JSONArray) = (0 until a.length()).map { a.getString(it) }

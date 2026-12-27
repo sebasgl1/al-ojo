@@ -21,6 +21,16 @@ Juego de grupo para Android: adivina qué porcentaje de la gente hace, cree o co
 | Respuesta exacta | +50 |
 | Última pregunta | Vale doble |
 
+## Modos
+
+| Modo | Cómo es |
+|---|---|
+| Datos reales | Adivinar el porcentaje de una encuesta |
+| El mundo y nosotros | Adivinar el dato, responder lo mismo en secreto y comparar al grupo con la encuesta |
+| ¿Ellos o ellas? | Quiénes dijeron más que sí, y por cuántos puntos. Cada punto de error resta 5; si se falla a quiénes son más, 0 |
+| ¿Más o menos? | Sale un porcentaje falso y hay que decir si el real es mayor o menor. Acertar da 100; al jugársela se ganan 200 o se pierden 150 |
+| Nuestro parche | Sin encuestas: adivinar cuántos del grupo dijeron que sí |
+
 ## Modo "Nuestro parche"
 
 Cada uno responde en secreto sí o no a una pregunta, y luego todos adivinan cuántos del grupo dijeron que sí. La app solo muestra el total, nunca quién dijo qué, pero en grupos pequeños puede ser fácil deducirlo. Cada persona de diferencia resta 25 puntos. Mínimo 3 jugadores; mejor con 4 o más. Las preguntas picantes vienen apagadas, y el grupo puede escribir las suyas.
@@ -37,7 +47,13 @@ Las de datos reales están en [`preguntas.json`](app/src/main/assets/preguntas.j
 | `q` | Pregunta |
 | `p` | Porcentaje real |
 | `f` | Clave de la fuente, definida en `fuentes` |
+| `yo` | Opcional: la misma pregunta en versión personal, para "El mundo y nosotros" |
+| `picante` | Opcional: contenido para adultos, apagado por defecto |
 | `tema` | Opcional: preguntas parecidas, que no salen juntas en una partida |
+
+La lista `genero` trae las de "¿Ellos o ellas?", con el porcentaje de hombres (`h`) y el de mujeres (`m`).
+
+Las fuentes con `chisme` son encuestas de apps o hechas en redes, poco confiables. En la app llevan el sello **Dato chismoso** y se pueden apagar.
 
 En `fuentes`, `tipo` indica si el dato se leyó en el sitio de quien hizo la encuesta (`original`) o en un medio que la cita (`prensa`).
 

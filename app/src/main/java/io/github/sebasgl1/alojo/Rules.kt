@@ -5,9 +5,22 @@ import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /** DATOS: porcentajes de encuestas reales. PARCHE: cuántos del grupo dijeron que sí. */
-enum class Mode { DATOS, PARCHE }
+enum class Mode(val title: String) {
+    DATOS("Datos reales"),
+    /** Adivinan el dato real y además responden la misma pregunta en secreto, para compararse. */
+    COMBO("El mundo y nosotros"),
+    /** Quiénes dijeron más que sí, hombres o mujeres, y por cuántos puntos. */
+    GENERO("¿Ellos o ellas?"),
+    /** Sale un porcentaje falso: el real, ¿es mayor o menor? */
+    MASMENOS("¿Más o menos?"),
+    PARCHE("Nuestro parche");
 
-data class Source(val name: String, val country: String, val year: Int, val url: String)
+    /** Los jugadores responden sí o no en secreto. */
+    val asksYes get() = this == PARCHE || this == COMBO
+}
+
+/** [gossip]: encuesta de una app o en redes, poco confiable. Sale con el sello "Dato chismoso". */
+data class Source(val name: String, val country: String, val year: Int, val url: String, val gossip: Boolean = false)
 
 data class Question(
     val id: String,
@@ -21,7 +34,13 @@ data class Question(
     val spicy: Boolean = false,
     /** Preguntas con el mismo grupo se dan pistas entre ellas y no salen en la misma partida. */
     val group: String = "",
+    /** La misma pregunta en versión personal, para "El mundo y nosotros". */
+    val personal: String = "",
+    /** Porcentajes de hombres y mujeres, para "¿Ellos o ellas?". */
+    val men: Double = 0.0,
+    val women: Double = 0.0,
 ) {
+    val gossip get() = source?.gossip == true
     val own get() = id.startsWith(OWN)
 
     companion object {
@@ -49,12 +68,19 @@ data class Options(
     val spicy: Boolean = false,
     /** En "Nuestro parche", jugar solo con las preguntas que escribió el grupo. */
     val onlyOwn: Boolean = false,
+    /** Incluir los datos chismosos (encuestas de apps y de redes). */
+    val gossip: Boolean = true,
 ) {
     fun allows(q: Question) = when (mode) {
-        Mode.DATOS -> q.cat !in catsOff && q.scope !in scopesOff
         Mode.PARCHE -> q.own || (!onlyOwn && (spicy || !q.spicy))
+        else -> inTone(q) && q.cat !in catsOff
     }
-    val minPlayers get() = if (mode == Mode.PARCHE) 3 else 2
+
+    /** Pasa los filtros de origen, picantes y chismes (sin mirar la categoría). */
+    fun inTone(q: Question) = q.scope !in scopesOff && (spicy || !q.spicy) && (gossip || !q.gossip)
+
+    /** Donde se responde en secreto hacen falta 3, o se sabría qué dijo el otro. */
+    val minPlayers get() = if (mode.asksYes) 3 else 2
     companion object {
         const val MAX_PLAYERS = 10
         val COUNTS = listOf(5, 7, 10)
@@ -68,6 +94,26 @@ object Scoring {
     const val PER_PERCENT = 3
     /** Lo que resta cada persona de diferencia en "Nuestro parche". */
     const val PER_PERSON = 25
+
+    /** Lo que resta cada punto de error en "¿Ellos o ellas?". */
+    const val PER_GAP = 5
+
+    /** "¿Ellos o ellas?": igual que con porcentajes, pero quien falla a quiénes son más se queda en 0. */
+    fun gapPoints(guesses: List<Int>, real: Int, double: Boolean): List<Int> {
+        fun side(v: Int) = v.compareTo(Gap.EVEN)
+        val right = guesses.filter { side(it) == side(real) }
+        val best = right.minOfOrNull { abs(it - real) }
+        return guesses.map { g ->
+            val d = abs(g - real)
+            if (side(g) != side(real)) 0
+            else (maxOf(0, 100 - PER_GAP * d) + if (d == 0) EXACT else if (d == best) CLOSEST else 0) * if (double) 2 else 1
+        }
+    }
+
+    fun betPoints(guesses: List<Int>, real: Int, double: Boolean): List<Int> = guesses.map { g ->
+        val ok = Bet.saysMore(g) == (real == Bet.MAS)
+        (if (Bet.risky(g)) (if (ok) Bet.RISK_WIN else Bet.RISK_LOSE) else if (ok) Bet.WIN else 0) * if (double) 2 else 1
+    }
 
     /**
      * Puntos de cada jugador: 100 menos [penalty] por cada unidad de diferencia (nunca menos de 0), más 50 si dio
@@ -85,14 +131,66 @@ object Scoring {
     }
 }
 
-data class Round(val question: Question, val real: Int, val max: Int, val guesses: List<Int>, val points: List<Int>, val double: Boolean) {
-    val best = guesses.minOf { abs(it - real) }
+/** Respuestas de "¿Más o menos?": la jugada vale doble de lado y lado. */
+object Bet {
+    const val MENOS = 0
+    const val MAS = 1
+    /** Se suma a la respuesta cuando el jugador se la juega. */
+    const val RISK = 2
+    const val WIN = 100
+    const val RISK_WIN = 200
+    const val RISK_LOSE = -150
+
+    fun saysMore(guess: Int) = guess % 2 == 1
+    fun risky(guess: Int) = guess >= RISK
+
+    /** Porcentaje falso: a entre 8 y 28 puntos del real, por encima o por debajo. */
+    fun hint(real: Int, rnd: Random): Int {
+        val d = rnd.nextInt(8, 29)
+        val up = rnd.nextBoolean()
+        return listOf(if (up) real + d else real - d, if (up) real - d else real + d).firstOrNull { it in 2..98 } ?: 50
+    }
+}
+
+/** En "¿Ellos o ellas?" la respuesta va de 0 (ellos, 50 puntos más) a 100 (ellas, 50 más); 50 es igual. */
+object Gap {
+    const val EVEN = 50
+    fun of(q: Question) = ((q.women - q.men).roundToInt() + EVEN).coerceIn(0, 100)
+    /** "Ellas, 12 más" */
+    fun text(v: Int) = if (v == EVEN) "Igual" else (if (v > EVEN) "Ellas" else "Ellos") + ", ${abs(v - EVEN)} más"
+}
+
+data class Round(
+    val question: Question, val real: Int, val max: Int, val guesses: List<Int>, val points: List<Int>, val double: Boolean,
+    val mode: Mode = Mode.DATOS,
+    /** Cuántos del grupo dijeron que sí en "El mundo y nosotros". */
+    val yes: Int = 0,
+    /** El porcentaje falso de "¿Más o menos?". */
+    val hint: Int = 0,
+) {
+    /** Qué tan lejos quedó: en "¿Más o menos?" es 0 si acertó y 1 si no. */
+    fun miss(player: Int) = if (mode == Mode.MASMENOS) (if (Bet.saysMore(guesses[player]) == (real == Bet.MAS)) 0 else 1) else abs(guesses[player] - real)
+    val best = guesses.indices.minOf { miss(it) }
     /** Todos quedaron lejos: más de 25 puntos, o de la cuarta parte del grupo (y nunca por una sola persona). */
-    val allFar get() = best > 1 && best * 4 > max
+    val allFar get() = if (mode == Mode.MASMENOS) best > 0 else best > 1 && best * 4 > max
     /** Jugadores del más cercano al más lejano. */
-    val byDistance get() = guesses.indices.sortedBy { abs(guesses[it] - real) }
-    fun exact(player: Int) = guesses[player] == real
-    fun closest(player: Int) = abs(guesses[player] - real) == best
+    val byDistance get() = guesses.indices.sortedWith(compareBy({ miss(it) }, { -points[it] }))
+    fun exact(player: Int) = miss(player) == 0
+    fun closest(player: Int) = miss(player) == best
+
+    /** Lo que respondió un jugador, y cómo le fue. */
+    fun said(p: Int): String = when (mode) {
+        Mode.MASMENOS -> (if (Bet.saysMore(guesses[p])) "Más" else "Menos") + if (Bet.risky(guesses[p])) ", se la jugó" else ""
+        Mode.GENERO -> if (exact(p)) "${Gap.text(guesses[p])}, exacto" else Gap.text(guesses[p])
+        else -> "${guesses[p]}" + (if (mode == Mode.PARCHE) "" else " %") + if (exact(p)) ", exacto" else ", por ${miss(p)}"
+    }
+
+    /** El dato real, en texto. */
+    val truth: String get() = when (mode) {
+        Mode.PARCHE -> "$real de $max"
+        Mode.GENERO -> Gap.text(real)
+        else -> "${question.percent.roundToInt()} %"
+    }
 }
 
 /** Un premio del final, para que haya de qué reírse aunque no se gane. */
@@ -116,8 +214,13 @@ fun badgeLabels(names: List<String>): List<String> {
 }
 
 /** Una partida. No depende de Android. */
-class Match(val options: Options, questions: List<Question>, skipped: Boolean = false) {
+class Match(val options: Options, questions: List<Question>, skipped: Boolean = false, hints: List<Int>? = null, private val rnd: Random = Random.Default) {
     private val list = questions.toMutableList()
+    private val hintList = (hints ?: questions.map { newHint(it) }).toMutableList()
+    /** Los porcentajes falsos de "¿Más o menos?", uno por pregunta. */
+    val hints: List<Int> get() = hintList
+    val hint get() = hints[minOf(index, hints.size - 1)]
+    private fun newHint(q: Question) = if (options.mode == Mode.MASMENOS) Bet.hint(q.percent.roundToInt(), rnd) else 0
     val questions: List<Question> get() = list
     /** Ya gastaron el cambio de pregunta (uno por partida). */
     var skipped = skipped
@@ -129,8 +232,8 @@ class Match(val options: Options, questions: List<Question>, skipped: Boolean = 
     val over get() = history.size >= questions.size
     val question get() = questions[minOf(index, questions.size - 1)]
     val last get() = index == questions.size - 1
-    /** Tope de la respuesta: 100 (porcentaje) o el número de jugadores. */
-    val max = if (options.mode == Mode.PARCHE) players.size else 100
+    /** Tope de la respuesta: 100, el número de jugadores o las cuatro opciones de "¿Más o menos?". */
+    val max = when (options.mode) { Mode.PARCHE -> players.size; Mode.MASMENOS -> Bet.MAS + Bet.RISK; else -> 100 }
 
     private val guesses = mutableMapOf<Int, Int>()
     private val yes = mutableMapOf<Int, Boolean>()
@@ -144,6 +247,7 @@ class Match(val options: Options, questions: List<Question>, skipped: Boolean = 
     fun skip(q: Question): Boolean {
         if (skipped || over || answered > 0) return false
         list[index] = q
+        hintList[index] = newHint(q)
         skipped = true
         return true
     }
@@ -153,13 +257,25 @@ class Match(val options: Options, questions: List<Question>, skipped: Boolean = 
         check(!over) { "la partida ya terminó" }
         require(guess in 0..max) { "respuesta fuera de rango" }
         val p = player
-        if (options.mode == Mode.PARCHE) yes[p] = requireNotNull(saidYes) { "falta sí o no" }
+        if (options.mode.asksYes) yes[p] = requireNotNull(saidYes) { "falta sí o no" }
         guesses[p] = guess
         if (guesses.size < players.size) return null
-        val real = if (options.mode == Mode.PARCHE) yes.values.count { it } else question.percent.roundToInt()
+        val said = yes.values.count { it }
+        val real = when (options.mode) {
+            Mode.PARCHE -> said
+            Mode.GENERO -> Gap.of(question)
+            Mode.MASMENOS -> if (question.percent.roundToInt() > hint) Bet.MAS else Bet.MENOS
+            else -> question.percent.roundToInt()
+        }
         val all = players.indices.map { guesses.getValue(it) }
         val dbl = last
-        val r = Round(question, real, max, all, Scoring.points(all, real, if (options.mode == Mode.PARCHE) Scoring.PER_PERSON else Scoring.PER_PERCENT, dbl), dbl)
+        val points = when (options.mode) {
+            Mode.GENERO -> Scoring.gapPoints(all, real, dbl)
+            Mode.MASMENOS -> Scoring.betPoints(all, real, dbl)
+            Mode.PARCHE -> Scoring.points(all, real, Scoring.PER_PERSON, dbl)
+            else -> Scoring.points(all, real, Scoring.PER_PERCENT, dbl)
+        }
+        val r = Round(question, real, max, all, points, dbl, options.mode, if (options.mode == Mode.COMBO) said else 0, hint)
         history += r
         guesses.clear()
         yes.clear()   // en "Nuestro parche" solo queda el total, nunca quién dijo qué
@@ -175,17 +291,29 @@ class Match(val options: Options, questions: List<Question>, skipped: Boolean = 
 
     val winners get() = standings().filter { it.rank == 1 }.map { it.player }
 
+    private fun betAwards(): List<Award> {
+        val hits = players.indices.map { p -> history.count { it.miss(p) == 0 } }
+        val risks = players.indices.map { p -> history.count { Bet.risky(it.guesses[p]) } }
+        fun top(v: List<Int>) = players.indices.filter { v[it] == v.max() }
+        return listOf(
+            Award("Mejor puntería", top(hits), "Acertó ${hits.max()} de ${history.size}"),
+            Award("Premio al riesgo", top(risks), if (risks.max() == 1) "Se la jugó 1 vez" else "Se la jugó ${risks.max()} veces"),
+        ).filterIndexed { i, a -> (if (i == 0) hits else risks).max() > 0 && a.players.size <= 2 && a.players.size < players.size }
+    }
+
     /** Premios del final. Uno solo se da si queda en una persona, o en dos empatadas. */
     fun awards(): List<Award> {
         if (history.isEmpty()) return emptyList()
+        if (options.mode == Mode.MASMENOS) return betAwards()
         val parche = options.mode == Mode.PARCHE
-        val miss = players.indices.map { p -> history.map { abs(it.guesses[p] - it.real) }.average() }
+        val miss = players.indices.map { p -> history.map { it.miss(p) }.average() }
         val lean = players.indices.map { p -> history.map { it.guesses[p] - it.real }.average() }
         fun who(v: Double, of: List<Double>) = players.indices.filter { abs(of[it] - v) < 1e-9 }
         fun num(v: Double) = if (parche) String.format(java.util.Locale.forLanguageTag("es-CO"), "%.1f", v) + "\u00A0personas" else "${v.roundToInt()}\u00A0%"
         val floor = if (parche) 0.2 else 1.0
         val out = mutableListOf<Award>()
         out += Award("Mejor puntería", who(miss.min(), miss), if (miss.min() < 1e-9) "No falló ni una" else "En promedio, a ${num(miss.min())} del dato")
+        if (options.mode == Mode.GENERO) return out.filter { it.players.size <= 2 && it.players.size < players.size }
         if (lean.max() >= floor) out += Award(if (parche) "Piensa mal y acertarás" else "Premio a la exageración", who(lean.max(), lean), "En promedio se pasó en ${num(lean.max())}")
         if (lean.min() <= -floor) out += Award(if (parche) "Premio a la inocencia" else "Premio a la desconfianza", who(lean.min(), lean), "En promedio le faltó ${num(-lean.min())}")
         return out.filter { it.players.size <= 2 && it.players.size < players.size }

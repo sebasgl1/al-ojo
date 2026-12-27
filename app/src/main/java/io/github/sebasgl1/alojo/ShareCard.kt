@@ -46,8 +46,7 @@ object ShareCard {
             val pts = paint(48f, INK).apply { textAlign = Paint.Align.RIGHT }
             c.drawText("${s.points}", W - PAD - 20, y, pts)
         }
-        val what = if (m.options.mode == Mode.PARCHE) "Nuestro parche" else "Datos reales"
-        c.drawText("$what, ${m.questions.size} preguntas", PAD, h - 60f, paint(38f, INK, false))
+        c.drawText("${m.options.mode.title}, ${m.questions.size} preguntas", PAD, h - 60f, paint(38f, INK, false))
         return bmp
     }
 

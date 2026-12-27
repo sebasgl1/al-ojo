@@ -125,6 +125,11 @@ fun categoryIcon(cat: String): Int = when (cat) {
     "Vida diaria" -> R.drawable.i_taza
     "Comida" -> R.drawable.i_cubiertos
     "Amor" -> R.drawable.i_corazon
+    "Exes" -> R.drawable.i_roto
+    "Infidelidad" -> R.drawable.i_antifaz
+    "Citas" -> R.drawable.i_brindis
+    "En pareja" -> R.drawable.i_anillos
+    "Plata y pareja" -> R.drawable.i_plata
     "Mentiras" -> R.drawable.i_nariz
     "Baño" -> R.drawable.i_bano
     "Sueño" -> R.drawable.i_luna
@@ -149,6 +154,40 @@ fun Chip(text: String, selected: Boolean, tag: String, modifier: Modifier = Modi
     ) {
         if (icon != null) Icono(icon, tint)
         Text(text, Modifier.padding(start = if (icon != null) 8.dp else 0.dp), color = tint, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+    }
+}
+
+fun modeIcon(m: Mode): Int = when (m) {
+    Mode.DATOS -> R.drawable.i_datos
+    Mode.COMBO -> R.drawable.i_combo
+    Mode.GENERO -> R.drawable.i_genero
+    Mode.MASMENOS -> R.drawable.i_masmenos
+    Mode.PARCHE -> R.drawable.i_parche
+}
+
+/** Opción grande con ícono, título y explicación corta. */
+@Composable
+fun ModeRow(m: Mode, desc: String, selected: Boolean, onClick: () -> Unit) {
+    val fg = if (selected) OnInk else Ink
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)).background(if (selected) Ink else Shade)
+            .clickable(onClick = onClick).semantics { this.selected = selected }.testTag("modo-$m").padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icono(modeIcon(m), fg, 28)
+        Column(Modifier.padding(start = 14.dp)) {
+            Text(m.title, fontSize = 18.sp, fontFamily = Display, color = fg)
+            Text(desc, fontSize = 14.sp, lineHeight = 18.sp, color = fg)
+        }
+    }
+}
+
+/** Sello de las encuestas poco confiables. */
+@Composable
+fun GossipSeal(modifier: Modifier = Modifier) {
+    Row(modifier.background(Red, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 5.dp).testTag("chismoso"), verticalAlignment = Alignment.CenterVertically) {
+        Icono(R.drawable.i_chisme, OnInk, 18)
+        Text("Dato chismoso", Modifier.padding(start = 6.dp), color = OnInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -232,6 +271,8 @@ data class Mark(val value: Int, val name: String, val label: String, val player:
 @Composable
 fun Ruler(
     max: Int, value: Int? = null, marks: List<Mark> = emptyList(), visible: Set<Int> = emptySet(), real: Float? = null,
+    /** Regla de "¿Ellos o ellas?": el cero queda en la mitad. */
+    gap: Boolean = false,
     modifier: Modifier = Modifier, onChange: ((Int) -> Unit)? = null,
 ) {
     val change by rememberUpdatedState(onChange)
@@ -245,7 +286,7 @@ fun Ruler(
             m to f
         }
     }
-    val spoken = if (marks.isEmpty()) "Regla de 0 a $max" else marks.filter { it.player in visible }.joinToString { "${it.name}: ${it.value}" }
+    val spoken = if (marks.isEmpty()) "Regla de 0 a $max" else marks.filter { it.player in visible }.joinToString { "${it.name}: ${if (gap) Gap.text(it.value) else it.value}" }
     val floors = (placed.maxOfOrNull { it.second } ?: -1) + 1
     val above = if (marks.isEmpty()) 40 else floors * 32 + 14
     Canvas(
@@ -253,7 +294,7 @@ fun Ruler(
             contentDescription = spoken
             if (onChange != null) {
                 // Lector de pantalla: se ajusta como cualquier control deslizante
-                stateDescription = value?.toString() ?: "Sin escoger"
+                stateDescription = value?.let { if (gap) Gap.text(it) else "$it" } ?: "Sin escoger"
                 progressBarRangeInfo = ProgressBarRangeInfo((value ?: (max / 2)).toFloat(), 0f..max.toFloat(), max - 1)
                 setProgress { v -> change?.invoke(v.roundToInt()); true }
             }
@@ -279,13 +320,13 @@ fun Ruler(
         val thick = 10.dp.toPx()
         drawLine(Shade, Offset(side, y), Offset(size.width - side, y), thick, StrokeCap.Round)
         val upTo = real ?: value?.toFloat()
-        if (upTo != null) drawLine(if (real != null) Red else Ink, Offset(side, y), Offset(x(upTo), y), thick, StrokeCap.Round)
+        if (upTo != null) drawLine(if (real != null) Red else Ink, Offset(if (gap) x(Gap.EVEN.toFloat()) else side, y), Offset(x(upTo), y), thick, StrokeCap.Round)
         // Marcas y números
         val step = if (max == 100) 10 else 1
         for (v in 0..max step step) {
             val strong = max != 100 || v % 50 == 0
             drawLine(Ink, Offset(x(v.toFloat()), y + thick), Offset(x(v.toFloat()), y + thick + (if (strong) 9 else 5).dp.toPx()), 2.dp.toPx())
-            if (strong) label("$v", x(v.toFloat()), y + thick + 24.dp.toPx(), 13.sp.toPx(), Ink)
+            if (strong) label(if (gap) (if (v == 0) "Ellos" else if (v == 100) "Ellas" else "Igual") else "$v", x(v.toFloat()), y + thick + 24.dp.toPx(), 13.sp.toPx(), Ink)
         }
         if (real != null) drawLine(Red, Offset(x(real), 0f), Offset(x(real), y), 3.dp.toPx())
         val r = 14.dp.toPx()

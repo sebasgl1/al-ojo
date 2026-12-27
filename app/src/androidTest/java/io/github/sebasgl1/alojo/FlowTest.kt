@@ -54,10 +54,11 @@ class FlowTest {
         Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP).chunked(3000).forEachIndexed { i, c -> Log.i("FOTO", "$name|$i|$c") }
     }
 
-    private fun play(parche: Boolean) {
-        val m = if (parche) "parche" else "datos"
+    private fun play(mode: Mode) {
+        val parche = mode == Mode.PARCHE
+        val m = mode.name.lowercase()
         ActivityScenario.launch(MainActivity::class.java).use {
-            wait("play"); if (!parche) photo("01-inicio")
+            wait("play"); if (mode == Mode.DATOS) photo("01-inicio")
             tap("play")
             listOf("Ana", "Luis", "Andrés").forEach { n ->
                 wait("nombre")
@@ -66,12 +67,16 @@ class FlowTest {
             }
             tap("subir-1")
             if (parche) {
-                tap("modo-parche")
+                tap("modo-PARCHE")
                 photo("02-jugadores")
                 runCatching { rule.onNodeWithTag("propia").performScrollTo() }
                 rule.onNodeWithTag("propia").performTextInput("has llegado tarde a un paseo del grupo")
                 tap("agregar-propia")
                 wait("solo-propias")
+            } else if (mode != Mode.DATOS) {
+                tap("modo-$mode")
+                photo("02-modos")
+                tap("picante"); tap("cats-amor")
             } else {
                 tap("pantalla-NOCHE")
                 photo("00-noche")
@@ -95,11 +100,16 @@ class FlowTest {
                 repeat(3) { i ->
                     wait("soy"); if (round == 0 && i == 0) photo("03-pasar-$m")
                     tap("soy")
-                    if (parche) tap(if (i == 0) "no" else "si")
+                    if (mode.asksYes) tap(if (i == 0) "no" else "si")
+                    if (mode == Mode.MASMENOS) {
+                        tap(if (i == 0) "menos-de" else "mas-de")
+                        if (i == 2) tap("riesgo")
+                    } else {
                     wait("regla")
                     runCatching { rule.onNodeWithTag("regla").performScrollTo() }
                     rule.onNodeWithTag("regla").performTouchInput { down(Offset(width * (0.3f + 0.2f * i), centerY)); up() }
                     tap("mas")
+                    }
                     if (round == 0 && i == 0) photo("04-respuesta-$m")
                     tap("guardar")
                 }
@@ -115,6 +125,9 @@ class FlowTest {
         }
     }
 
-    @Test fun datosHastaElFinal() = play(false)
-    @Test fun parcheHastaElFinal() = play(true)
+    @Test fun datosHastaElFinal() = play(Mode.DATOS)
+    @Test fun parcheHastaElFinal() = play(Mode.PARCHE)
+    @Test fun comboHastaElFinal() = play(Mode.COMBO)
+    @Test fun generoHastaElFinal() = play(Mode.GENERO)
+    @Test fun masMenosHastaElFinal() = play(Mode.MASMENOS)
 }

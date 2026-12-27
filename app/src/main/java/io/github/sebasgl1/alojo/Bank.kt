@@ -9,20 +9,30 @@ object Bank {
 
     /** Categorías que tienen ícono dibujado (ver categoryIcon en Ui.kt). */
     val cats = setOf(
-        "Hogar", "Tecnología", "Cultura", "Vida diaria", "Comida", "Amor", "Mentiras", "Baño", "Sueño", "Miedos",
+        "Amor", "Exes", "Infidelidad", "Citas", "En pareja", "Plata y pareja",
+        "Hogar", "Tecnología", "Cultura", "Vida diaria", "Comida", "Mentiras", "Baño", "Sueño", "Miedos",
         "Supersticiones", "Paranormal", "Extraterrestres", "Peleas",
     )
 
-    fun datos(json: String): List<Question> {
+    /** El paquete "Amor y desamor". */
+    val love = setOf("Amor", "Exes", "Infidelidad", "Citas", "En pareja", "Plata y pareja")
+
+    fun datos(json: String) = read(json, "preguntas")
+
+    /** Las de "¿Ellos o ellas?", con el porcentaje de hombres y el de mujeres. */
+    fun genero(json: String) = read(json, "genero")
+
+    private fun read(json: String, list: String): List<Question> {
         val o = JSONObject(json)
         val f = o.getJSONObject("fuentes")
         val sources = f.keys().asSequence().associateWith { k ->
-            f.getJSONObject(k).let { Source(it.getString("nombre"), it.getString("pais"), it.getInt("anio"), it.getString("url")) }
+            f.getJSONObject(k).let { Source(it.getString("nombre"), it.getString("pais"), it.getInt("anio"), it.getString("url"), it.optBoolean("chisme", false)) }
         }
-        val a = o.getJSONArray("preguntas")
+        val a = o.getJSONArray(list)
         return (0 until a.length()).map { a.getJSONObject(it) }.map { q ->
-            Question(q.getString("id"), q.getString("q"), q.getString("cat"), q.getString("ambito"), q.getDouble("p"),
-                sources.getValue(q.getString("f")), group = q.optString("tema", ""))
+            Question(q.getString("id"), q.getString("q"), q.getString("cat"), q.getString("ambito"), q.optDouble("p", 0.0),
+                sources.getValue(q.getString("f")), q.optBoolean("picante", false), q.optString("tema", ""), q.optString("yo", ""),
+                q.optDouble("h", 0.0), q.optDouble("m", 0.0))
         }
     }
 
