@@ -80,7 +80,7 @@ fun HowToScreen(game: Game) {
             "Se ve el dato real" to "La app muestra la cifra de la encuesta, con su fuente y su año, y dónde quedó cada uno.",
             "Los puntos" to "Empiezas con 100 y pierdes 3 por cada 1 % de error. El más cercano suma 25 más; si da exacto, suma 50 en vez de 25. La última pregunta vale doble.",
             "El mundo y nosotros" to "Además de adivinar el dato, cada uno responde la misma pregunta en secreto. Al final se ve cómo salió el grupo frente a la encuesta.",
-            "¿Ellos o ellas?" to "¿Quiénes dijeron más que sí, y por cuántos puntos? Cada punto de error resta 5. Si fallas a quiénes son más, te quedas en 0.",
+            "¿Ellos o ellas?" to "¿Quiénes son más, y por cuántos puntos? Los puntos son la resta: si es 31 % de ellas y 19 % de ellos, son 12 puntos. Cada punto de error resta 5. Si fallas a quiénes son más, te quedas en 0.",
             "¿Más o menos?" to "Sale un porcentaje falso y dices si el real es mayor o menor. Acertar da 100. Si te la juegas, ganas 200 o pierdes 150.",
             "Datos chismosos" to "Las encuestas de apps de citas o de redes llevan ese sello: son divertidas, pero poco confiables. Se pueden apagar.",
             "Nuestro parche" to "Sin encuestas: cada uno dice en secreto si ha hecho algo y adivina cuántos del grupo dijeron que sí. La app muestra el total y nunca quién dijo qué, y cada persona de diferencia te resta 25 puntos. En grupos pequeños puede ser fácil deducirlo. También pueden escribir sus propias preguntas.",
@@ -150,7 +150,7 @@ fun SetupScreen(game: Game) {
         listOf(
             Mode.DATOS to "Adivinen el porcentaje real de una encuesta.",
             Mode.COMBO to "Adivinan el dato, responden lo mismo en secreto y se comparan. Mínimo 3.",
-            Mode.GENERO to "¿Quiénes dijeron más que sí, y por cuánto?",
+            Mode.GENERO to "¿Quiénes son más, y por cuántos puntos?",
             Mode.MASMENOS to "Sale un porcentaje falso. El real, ¿es mayor o menor?",
             Mode.PARCHE to "Adivinen cuántos del grupo dijeron que sí. Mínimo 3.",
         ).forEach { (mode, desc) -> ModeRow(mode, desc, o.mode == mode) { focus.clearFocus(); game.options = o.copy(mode = mode) } }
@@ -264,9 +264,11 @@ fun QuestionScreen(game: Game) {
     }) {
         Progress(m, number, q.cat)
         Spacer(Modifier.height(24.dp))
-        Text(q.text, fontSize = 36.sp, lineHeight = 43.sp, fontFamily = Display, modifier = Modifier.testTag("pregunta"))
+        if (q.gossip) GossipSeal(Modifier.padding(bottom = 14.dp))
+        // Las preguntas largas van más pequeñas, para que quepan completas
+        val big = when { q.text.length > 115 -> 26; q.text.length > 85 -> 30; else -> 36 }
+        Text(q.text, fontSize = big.sp, lineHeight = (big * 1.2f).sp, fontFamily = Display, modifier = Modifier.testTag("pregunta"))
         if (m.options.mode == Mode.MASMENOS) Text("¿Más o menos de ${m.hint} %?", Modifier.padding(top = 18.dp), fontSize = 30.sp, lineHeight = 36.sp, fontFamily = Display, color = Red)
-        if (q.gossip) GossipSeal(Modifier.padding(top = 16.dp))
         Soft("Muéstrenla o léanla en voz alta. Nadie diga su respuesta todavía.", Modifier.padding(top = 16.dp))
     }
 }
@@ -344,14 +346,14 @@ fun AnswerScreen(game: Game) {
                 Step("−", "menos", "Bajar uno", v != null && v > 0) { set(value!! - 1) }
                 Text(
                     if (v == null) "?" else when (mode) { Mode.PARCHE -> "$v"; Mode.GENERO -> Gap.text(v).replace(", ", "\n"); else -> "$v %" },
-                    Modifier.weight(1f).testTag("valor"), fontSize = if (mode == Mode.GENERO) 38.sp else 76.sp, lineHeight = if (mode == Mode.GENERO) 42.sp else 84.sp,
+                    Modifier.weight(1f).testTag("valor"), fontSize = if (mode == Mode.GENERO) 29.sp else 76.sp, lineHeight = if (mode == Mode.GENERO) 35.sp else 84.sp,
                     fontFamily = Display, textAlign = TextAlign.Center,
                 )
                 Step("+", "mas", "Subir uno", v != null && v < m.max) { set(value!! + 1) }
             }
             Ruler(m.max, value, gap = mode == Mode.GENERO) { set(it) }
             if (value == null) Soft(
-                if (mode == Mode.GENERO) "Arrastra hacia quienes creas que son más. Entre más lejos, más diferencia." else "Toca o arrastra la regla.",
+                if (mode == Mode.GENERO) "Arrastra hacia quienes creas que son más. Los puntos son la resta de los dos porcentajes: 30 % y 20 % son 10 puntos." else "Toca o arrastra la regla.",
                 Modifier.fillMaxWidth(), TextAlign.Center,
             )
         }
@@ -443,7 +445,7 @@ fun RevealScreen(game: Game) {
                 Text(
                     if (!counting) "?" else when (mode) { Mode.PARCHE -> "$now de ${r.max}"; Mode.GENERO -> Gap.text(now).replace(", ", "\n"); else -> "$now %" },
                     Modifier.weight(1f).padding(start = 12.dp).testTag("real"),
-                    fontSize = when (mode) { Mode.PARCHE -> 56.sp; Mode.GENERO -> 38.sp; else -> 72.sp }, lineHeight = if (mode == Mode.GENERO) 42.sp else 80.sp,
+                    fontSize = when (mode) { Mode.PARCHE -> 56.sp; Mode.GENERO -> 30.sp; else -> 72.sp }, lineHeight = if (mode == Mode.GENERO) 36.sp else 80.sp,
                     fontFamily = Display, color = Red, textAlign = TextAlign.Center,
                 )
             }
@@ -457,7 +459,7 @@ fun RevealScreen(game: Game) {
                 val closest = joinNames(r.guesses.indices.filter { r.closest(it) }.map { m.players[it] })
                 Text(
                     when {
-                        mode == Mode.MASMENOS -> if (r.best > 0) "Nadie acertó" else if (r.guesses.indices.all { r.exact(it) }) "¡Todos acertaron!" else "Acertó: $closest"
+                        mode == Mode.MASMENOS -> if (r.best > 0) "Nadie acertó" else if (r.guesses.indices.all { r.exact(it) }) "¡Todos acertaron!" else (if (r.guesses.indices.count { r.exact(it) } > 1) "Acertaron: " else "Acertó: ") + closest
                         mode == Mode.GENERO && r.points.all { it == 0 } -> "Nadie acertó quiénes son más"
                         r.best == 0 -> "¡Exacto!"
                         r.allFar -> "Nadie estuvo ni cerca"
@@ -465,7 +467,7 @@ fun RevealScreen(game: Game) {
                     },
                     fontSize = 22.sp, lineHeight = 27.sp, fontFamily = Display, modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
                 )
-                if (mode == Mode.GENERO) Text("Ellas ${r.question.women.roundToInt()} %, ellos ${r.question.men.roundToInt()} %", Modifier.padding(bottom = 10.dp), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                if (mode == Mode.GENERO) Text("${r.question.women.roundToInt()} % de ellas y ${r.question.men.roundToInt()} % de ellos", Modifier.padding(bottom = 10.dp), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 if (mode == Mode.COMBO) {
                     val here = (100f * r.yes / m.players.size).roundToInt()
                     Card(Modifier.padding(bottom = 10.dp).testTag("nosotros")) {
@@ -575,7 +577,7 @@ fun EndScreen(game: Game) {
                         r.truth + when {
                             r.mode != Mode.MASMENOS -> ". Más cerca: $best"
                             r.best > 0 -> ". Nadie acertó"
-                            else -> ". Acertó: $best"
+                            else -> (if (r.guesses.indices.count { r.exact(it) } > 1) ". Acertaron: " else ". Acertó: ") + best
                         },
                         fontSize = 15.sp, fontWeight = FontWeight.Bold,
                     )

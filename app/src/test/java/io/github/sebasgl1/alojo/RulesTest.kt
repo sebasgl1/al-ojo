@@ -80,7 +80,8 @@ class RulesTest {
     @Test fun ellosOEllas() {
         assertEquals(listOf(100 - 5 * 5 + 25, 0, 150), Scoring.gapPoints(listOf(60, 40, 65), 65, false).let { listOf(it[0] + 25, it[1], it[2]) })
         assertEquals(listOf(0, 0), Scoring.gapPoints(listOf(50, 30), 65, false))   // nadie le atinó a quiénes
-        assertEquals("Ellas, 12 más", Gap.text(62)); assertEquals("Ellos, 3 más", Gap.text(47)); assertEquals("Igual", Gap.text(50))
+        assertEquals("Ellas, +12 puntos", Gap.text(62)); assertEquals("Ellos, +1 punto", Gap.text(49))
+        assertEquals("Ellas, +12 puntos", Gap.text(Gap.of(genero.first { "misa" in it.text }))); assertEquals("Igual", Gap.text(50))
         genero.forEach { assertTrue(it.id, it.men in 1.0..99.0 && it.women in 1.0..99.0 && Gap.of(it) != Gap.EVEN && it.cat in Bank.cats) }
         val o = Options(three, 10, Mode.GENERO)
         val m = Match(o, Match.pick(genero, o, emptyMap()))

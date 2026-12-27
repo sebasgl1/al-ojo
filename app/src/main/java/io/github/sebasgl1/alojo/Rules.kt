@@ -155,9 +155,13 @@ object Bet {
 /** En "¿Ellos o ellas?" la respuesta va de 0 (ellos, 50 puntos más) a 100 (ellas, 50 más); 50 es igual. */
 object Gap {
     const val EVEN = 50
-    fun of(q: Question) = ((q.women - q.men).roundToInt() + EVEN).coerceIn(0, 100)
-    /** "Ellas, 12 más" */
-    fun text(v: Int) = if (v == EVEN) "Igual" else (if (v > EVEN) "Ellas" else "Ellos") + ", ${abs(v - EVEN)} más"
+    /** Con los porcentajes ya redondeados, para que la resta cuadre con lo que se ve en pantalla. */
+    fun of(q: Question) = (q.women.roundToInt() - q.men.roundToInt() + EVEN).coerceIn(0, 100)
+    /** "Ellas, +12 puntos": es la resta de los dos porcentajes, no cuántas veces más. */
+    fun text(v: Int): String {
+        val d = abs(v - EVEN)
+        return if (d == 0) "Igual" else (if (v > EVEN) "Ellas" else "Ellos") + ", +$d " + if (d == 1) "punto" else "puntos"
+    }
 }
 
 data class Round(

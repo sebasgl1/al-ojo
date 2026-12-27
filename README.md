@@ -27,7 +27,7 @@ Juego de grupo para Android: adivina qué porcentaje de la gente hace, cree o co
 |---|---|
 | Datos reales | Adivinar el porcentaje de una encuesta |
 | El mundo y nosotros | Adivinar el dato, responder lo mismo en secreto y comparar al grupo con la encuesta |
-| ¿Ellos o ellas? | Quiénes dijeron más que sí, y por cuántos puntos. Cada punto de error resta 5; si se falla a quiénes son más, 0 |
+| ¿Ellos o ellas? | Quiénes son más, y por cuántos puntos porcentuales (la resta de los dos porcentajes). Cada punto de error resta 5; si se falla a quiénes son más, 0 |
 | ¿Más o menos? | Sale un porcentaje falso y hay que decir si el real es mayor o menor. Acertar da 100; al jugársela se ganan 200 o se pierden 150 |
 | Nuestro parche | Sin encuestas: adivinar cuántos del grupo dijeron que sí |
 
