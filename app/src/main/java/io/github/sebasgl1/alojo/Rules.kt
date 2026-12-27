@@ -178,9 +178,12 @@ data class Round(
     /** Todos quedaron lejos: más de 25 puntos, o de la cuarta parte del grupo (y nunca por una sola persona). */
     val allFar get() = if (mode == Mode.MASMENOS) best > 0 else best > 1 && best * 4 > max
     /** Jugadores del más cercano al más lejano. */
-    val byDistance get() = guesses.indices.sortedWith(compareBy({ miss(it) }, { -points[it] }))
+    val byDistance get() = guesses.indices.sortedWith(compareBy({ !sideOk(it) }, { miss(it) }, { -points[it] }))
     fun exact(player: Int) = miss(player) == 0
-    fun closest(player: Int) = miss(player) == best
+    /** En "¿Ellos o ellas?", si acertó quiénes son más. En los demás modos siempre es verdad. */
+    fun sideOk(player: Int) = mode != Mode.GENERO || guesses[player].compareTo(Gap.EVEN) == real.compareTo(Gap.EVEN)
+    /** Los más cercanos, que son los mismos que ganan el bono: quien falló a quiénes son más no cuenta. */
+    fun closest(player: Int) = sideOk(player) && miss(player) == guesses.indices.filter { sideOk(it) }.minOf { miss(it) }
 
     /** Lo que respondió un jugador, y cómo le fue. */
     fun said(p: Int): String = when (mode) {

@@ -83,6 +83,12 @@ class RulesTest {
         assertEquals("Ellas, +12 puntos", Gap.text(62)); assertEquals("Ellos, +1 punto", Gap.text(49))
         assertEquals("Ellas, +12 puntos", Gap.text(Gap.of(genero.first { "misa" in it.text }))); assertEquals("Igual", Gap.text(50))
         genero.forEach { assertTrue(it.id, it.men in 1.0..99.0 && it.women in 1.0..99.0 && Gap.of(it) != Gap.EVEN && it.cat in Bank.cats) }
+        // El real es "Ellos, +8": Ana dijo "Ellas, +1" y quedó más cerca en número, pero el bono y el título son de Luis
+        val g = listOf(28, 51, 74)
+        val r = Round(genero[0], 42, 100, g, Scoring.gapPoints(g, 42, false), false, Mode.GENERO)
+        assertEquals(listOf(55, 0, 0), r.points); assertEquals(listOf(0), g.indices.filter { r.closest(it) }); assertEquals(0, r.byDistance[0])
+        val none = Round(genero[0], 42, 100, listOf(51, 60), listOf(0, 0), false, Mode.GENERO)
+        assertTrue(!none.closest(0) && !none.closest(1))
         val o = Options(three, 10, Mode.GENERO)
         val m = Match(o, Match.pick(genero, o, emptyMap()))
         while (!m.over) m.submit(70)

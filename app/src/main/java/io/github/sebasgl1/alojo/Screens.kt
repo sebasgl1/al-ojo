@@ -268,7 +268,7 @@ fun QuestionScreen(game: Game) {
         // Las preguntas largas van más pequeñas, para que quepan completas
         val big = when { q.text.length > 115 -> 26; q.text.length > 85 -> 30; else -> 36 }
         Text(q.text, fontSize = big.sp, lineHeight = (big * 1.2f).sp, fontFamily = Display, modifier = Modifier.testTag("pregunta"))
-        if (m.options.mode == Mode.MASMENOS) Text("¿Más o menos de ${m.hint} %?", Modifier.padding(top = 18.dp), fontSize = 30.sp, lineHeight = 36.sp, fontFamily = Display, color = Red)
+        if (m.options.mode == Mode.MASMENOS) Text("¿Más o menos de ${m.hint}\u00A0%?", Modifier.padding(top = 18.dp), fontSize = 30.sp, lineHeight = 36.sp, fontFamily = Display, color = Red)
         Soft("Muéstrenla o léanla en voz alta. Nadie diga su respuesta todavía.", Modifier.padding(top = 16.dp))
     }
 }
@@ -332,7 +332,7 @@ fun AnswerScreen(game: Game) {
             Soft("Cuéntate a ti.")
         }
         if (mode == Mode.MASMENOS) {
-            Text("¿Más o menos de $hint %?", Modifier.padding(top = 18.dp, bottom = 14.dp), fontSize = 34.sp, lineHeight = 40.sp, fontFamily = Display, color = Red)
+            Text("¿Más o menos de $hint\u00A0%?", Modifier.padding(top = 18.dp, bottom = 14.dp), fontSize = 34.sp, lineHeight = 40.sp, fontFamily = Display, color = Red)
             Row(Modifier.fillMaxWidth()) {
                 Chip("Menos", value == Bet.MENOS, "menos-de", Modifier.weight(1f)) { set(Bet.MENOS) }
                 Chip("Más", value == Bet.MAS, "mas-de", Modifier.weight(1f)) { set(Bet.MAS) }
@@ -575,6 +575,7 @@ fun EndScreen(game: Game) {
                     val best = joinNames(r.guesses.indices.filter { r.closest(it) }.map { m.players[it] })
                     Text(
                         r.truth + when {
+                            best.isEmpty() -> ". Nadie acertó"
                             r.mode != Mode.MASMENOS -> ". Más cerca: $best"
                             r.best > 0 -> ". Nadie acertó"
                             else -> (if (r.guesses.indices.count { r.exact(it) } > 1) ". Acertaron: " else ". Acertó: ") + best
