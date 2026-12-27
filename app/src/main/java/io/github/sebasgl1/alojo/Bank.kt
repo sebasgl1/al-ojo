@@ -22,7 +22,7 @@ object Bank {
         val a = o.getJSONArray("preguntas")
         return (0 until a.length()).map { a.getJSONObject(it) }.map { q ->
             Question(q.getString("id"), q.getString("q"), q.getString("cat"), q.getString("ambito"), q.getDouble("p"),
-                sources.getValue(q.getString("f")))
+                sources.getValue(q.getString("f")), group = q.optString("tema", ""))
         }
     }
 

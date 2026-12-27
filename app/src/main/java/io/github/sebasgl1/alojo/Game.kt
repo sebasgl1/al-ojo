@@ -33,6 +33,9 @@ class Game(ctx: Context) {
     var options by mutableStateOf(Options())
     var sound by mutableStateOf(true)
     var look by mutableStateOf(LookMode.AUTO)
+    /** Preguntas que escribió el grupo para "Nuestro parche". */
+    var own by mutableStateOf(emptyList<Question>())
+        private set
     var match by mutableStateOf<Match?>(null)
         private set
     /** Sube con cada cambio de la partida, para que Compose repinte. */
@@ -43,10 +46,11 @@ class Game(ctx: Context) {
         prefs.getString("options", null)?.let { raw -> runCatching { options = optionsOf(JSONObject(raw)) } }
         sound = prefs.getBoolean("sound", true)
         look = runCatching { LookMode.valueOf(prefs.getString("look", "")!!) }.getOrDefault(LookMode.AUTO)
+        own = runCatching { strings(JSONArray(prefs.getString("own", "[]"))).map { Question.own(it) } }.getOrDefault(emptyList())
         loadState()
     }
 
-    fun bank(o: Options = options) = if (o.mode == Mode.PARCHE) parche else datos
+    fun bank(o: Options = options) = if (o.mode == Mode.PARCHE) own + parche else datos
     fun available(o: Options = options) = bank(o).count { o.allows(it) }
 
     fun isTaken(name: String) = options.players.any { it.equals(name.trim(), ignoreCase = true) }
@@ -59,6 +63,31 @@ class Game(ctx: Context) {
         val n = name.trim().take(14)
         options = options.copy(players = options.players + n)
         return true
+    }
+
+    /** Sube al jugador un puesto, para que el celular pase en el orden en que están sentados. */
+    fun moveUp(i: Int) {
+        if (i !in 1 until options.players.size) return
+        val l = options.players.toMutableList()
+        l.add(i - 1, l.removeAt(i))
+        options = options.copy(players = l)
+    }
+
+    fun addOwn(text: String): Boolean {
+        val q = Question.own(text)
+        if (text.none { it.isLetter() } || own.any { it.text.equals(q.text, ignoreCase = true) }) return false
+        saveOwn(own + q)
+        return true
+    }
+
+    fun removeOwn(q: Question) {
+        saveOwn(own - q)
+        if (own.isEmpty()) options = options.copy(onlyOwn = false)
+    }
+
+    private fun saveOwn(l: List<Question>) {
+        own = l
+        prefs.edit().putString("own", JSONArray(l.map { it.text }).toString()).apply()
     }
 
     fun removePlayer(name: String) { options = options.copy(players = options.players - name) }
@@ -90,6 +119,21 @@ class Game(ctx: Context) {
 
     fun next() { go(if (match?.over == true) Screen.END else Screen.QUESTION) }
 
+    private fun replacement(m: Match) = Match.replacement(bank(m.options), m, seen())
+
+    fun canSkip() = match?.let { !it.skipped && !it.over && it.answered == 0 && replacement(it) != null } == true
+
+    /** Cambia la pregunta que está en pantalla. La que quitaron cuenta como vista, para que no vuelva pronto. */
+    fun skip() {
+        val m = match ?: return
+        val old = m.question.id
+        val q = replacement(m) ?: return
+        if (m.skip(q)) { markSeen(old); saveState() }
+    }
+
+    /** Sale al inicio sin perder la partida. */
+    fun pause() { saveState(); screen = Screen.HOME }
+
     fun quit() {
         match = null
         screen = Screen.HOME
@@ -112,14 +156,14 @@ class Game(ctx: Context) {
             h.put(JSONObject().put("real", r.real).put("g", JSONArray(r.guesses)).put("p", JSONArray(r.points)).put("x2", r.double))
         }
         prefs.edit().putString("state", JSONObject().put("opts", optionsJson(m.options))
-            .put("qs", JSONArray(m.questions.map { it.id })).put("history", h).toString()).apply()
+            .put("qs", JSONArray(m.questions.map { it.id })).put("skipped", m.skipped).put("history", h).toString()).apply()
     }
 
     private fun loadState() {
         val raw = prefs.getString("state", null) ?: return
         runCatching {
             val o = JSONObject(raw)
-            val m = Match(optionsOf(o.getJSONObject("opts")), strings(o.getJSONArray("qs")).map { byId.getValue(it) })
+            val m = Match(optionsOf(o.getJSONObject("opts")), strings(o.getJSONArray("qs")).map { Question.ownFromId(it) ?: byId.getValue(it) }, o.optBoolean("skipped"))
             val h = o.getJSONArray("history")
             for (i in 0 until h.length()) h.getJSONObject(i).let { r ->
                 m.history += Round(m.questions[i], r.getInt("real"), m.max, ints(r.getJSONArray("g")), ints(r.getJSONArray("p")), r.getBoolean("x2"))
@@ -149,12 +193,12 @@ class Game(ctx: Context) {
 
     private fun optionsJson(o: Options) = JSONObject().put("players", JSONArray(o.players)).put("count", o.count)
         .put("mode", o.mode.name).put("catsOff", JSONArray(o.catsOff.toList())).put("scopesOff", JSONArray(o.scopesOff.toList()))
-        .put("spicy", o.spicy)
+        .put("spicy", o.spicy).put("onlyOwn", o.onlyOwn)
 
     private fun optionsOf(j: JSONObject) = Options(
         players = strings(j.getJSONArray("players")), count = j.getInt("count"), mode = Mode.valueOf(j.getString("mode")),
         catsOff = strings(j.getJSONArray("catsOff")).toSet(), scopesOff = strings(j.getJSONArray("scopesOff")).toSet(),
-        spicy = j.getBoolean("spicy"),
+        spicy = j.getBoolean("spicy"), onlyOwn = j.optBoolean("onlyOwn"),
     )
 
     private fun strings(a: JSONArray) = (0 until a.length()).map { a.getString(it) }

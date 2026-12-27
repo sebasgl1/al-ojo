@@ -4,9 +4,12 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.util.Base64
 import android.util.Log
+import android.view.KeyEvent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -61,12 +64,31 @@ class FlowTest {
                 rule.onNodeWithTag("nombre").performTextInput(n)
                 if (n != "Andrés") tap("agregar")   // el último queda escrito sin agregar: "Empezar" lo incluye
             }
-            if (parche) tap("modo-parche") else tap("pantalla-NOCHE")
+            tap("subir-1")
+            if (parche) {
+                tap("modo-parche")
+                photo("02-jugadores")
+                runCatching { rule.onNodeWithTag("propia").performScrollTo() }
+                rule.onNodeWithTag("propia").performTextInput("has llegado tarde a un paseo del grupo")
+                tap("agregar-propia")
+                wait("solo-propias")
+            } else {
+                tap("pantalla-NOCHE")
+                tap("cats-ninguna"); tap("cat-Baño"); tap("cat-Comida")
+                photo("02-categorias")
+                tap("cats-todas")
+            }
             tap("preguntas-5")
             photo("02-ajustes-$m")
             tap("start")
             repeat(5) { round ->
-                wait("listos"); if (round == 0) photo("03-pregunta-$m")
+                wait("listos")
+                if (round == 0) { photo("03-pregunta-$m"); tap("cambiar") }
+                if (round == 1) {   // guardar, salir y volver
+                    InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                    wait("guardar-salir"); photo("03-salir-$m")
+                    tap("guardar-salir"); tap("resume"); wait("listos")
+                }
                 tap("listos")
                 repeat(3) { i ->
                     wait("soy"); if (round == 0 && i == 0) photo("03-pasar-$m")
@@ -74,7 +96,7 @@ class FlowTest {
                     if (parche) tap(if (i == 0) "no" else "si")
                     wait("regla")
                     runCatching { rule.onNodeWithTag("regla").performScrollTo() }
-                    rule.onNodeWithTag("regla").performTouchInput { down(center); up() }
+                    rule.onNodeWithTag("regla").performTouchInput { down(Offset(width * (0.3f + 0.2f * i), centerY)); up() }
                     tap("mas")
                     if (round == 0 && i == 0) photo("04-respuesta-$m")
                     tap("guardar")
@@ -85,6 +107,7 @@ class FlowTest {
                 tap("siguiente")
             }
             wait("ganador"); photo("06-final-$m")
+            runCatching { rule.onAllNodes(hasTestTag("premio")).onLast().performScrollTo(); photo("07-premios-$m") }
             tap("otra-vez")
             wait("listos")
         }

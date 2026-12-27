@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -78,7 +80,7 @@ fun HowToScreen(game: Game) {
             "Cada uno responde en secreto" to "Pásenlo de mano en mano. Cada quien mueve la regla hasta el porcentaje que cree y lo guarda sin mostrarlo.",
             "Se ve el dato real" to "La app muestra la cifra de la encuesta, con su fuente y su año, y dónde quedó cada uno.",
             "Los puntos" to "Empiezas con 100 y pierdes 3 por cada 1 % de error. El más cercano suma 25 más; si da exacto, suma 50 en vez de 25. La última pregunta vale doble.",
-            "Nuestro parche" to "Otro modo, sin encuestas: cada uno dice en secreto si ha hecho algo y adivina cuántos del grupo dijeron que sí. La app muestra el total y nunca quién dijo qué, y cada persona de diferencia te resta 25 puntos. En grupos pequeños puede ser fácil deducirlo.",
+            "Nuestro parche" to "Otro modo, sin encuestas: cada uno dice en secreto si ha hecho algo y adivina cuántos del grupo dijeron que sí. La app muestra el total y nunca quién dijo qué, y cada persona de diferencia te resta 25 puntos. En grupos pequeños puede ser fácil deducirlo. También pueden escribir sus propias preguntas.",
         ).forEach { (t, d) ->
             Card(Modifier.padding(bottom = 10.dp)) {
                 Text(t, fontWeight = FontWeight.Bold, fontSize = 18.sp)
@@ -95,6 +97,7 @@ fun SetupScreen(game: Game) {
     val parche = o.mode == Mode.PARCHE
     val available = game.available(o)
     var name by remember { mutableStateOf("") }
+    val focus = LocalFocusManager.current
     fun add() { if (game.addPlayer(name)) name = "" }
 
     Page(bottom = {
@@ -104,7 +107,7 @@ fun SetupScreen(game: Game) {
         val hint = when {
             missing > 0 -> if (missing == 1) "Falta 1 jugador para empezar." else "Faltan $missing jugadores para empezar."
             available == 0 -> "Escojan al menos una categoría con preguntas."
-            available < o.count -> "Con esas categorías solo hay $available preguntas."
+            available < o.count -> (if (parche) "Solo hay" else "Con esas categorías solo hay") + if (available == 1) " 1 pregunta." else " $available preguntas."
             else -> null
         }
         if (hint != null) Text(hint, Modifier.fillMaxWidth().padding(bottom = 8.dp), textAlign = TextAlign.Center)
@@ -128,23 +131,22 @@ fun SetupScreen(game: Game) {
         }
         if (name.isNotBlank() && game.isTaken(name)) Text("Ya hay alguien con ese nombre.", Modifier.padding(top = 6.dp), color = Red, fontWeight = FontWeight.Bold)
         val badges = badgeLabels(o.players)
-        if (o.players.isNotEmpty()) FlowRow(Modifier.padding(top = 10.dp)) {
+        if (o.players.isNotEmpty()) Column(Modifier.padding(top = 10.dp).fillMaxWidth().background(Paper, RoundedCornerShape(16.dp)).padding(vertical = 4.dp)) {
             o.players.forEachIndexed { i, p ->
-                Row(
-                    Modifier.padding(end = 8.dp, bottom = 8.dp).clip(RoundedCornerShape(22.dp)).background(Paper)
-                        .clickable(onClickLabel = "Quitar a $p") { game.removePlayer(p) }.padding(5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Badge(badges[i], i)
-                    Text("$p  ✕", Modifier.padding(start = 8.dp, end = 10.dp), fontSize = 16.sp)
+                    Text(p, Modifier.weight(1f).padding(horizontal = 12.dp), fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    IconAction(R.drawable.i_subir, "Subir a $p", "subir-$i", enabled = i > 0) { game.moveUp(i) }
+                    IconAction(R.drawable.i_quitar, "Quitar a $p", "quitar-$i") { game.removePlayer(p) }
                 }
             }
         }
+        if (o.players.size > 2) Soft("Con la flecha, pónganlos en el orden en que están sentados.", Modifier.padding(top = 6.dp))
 
         SectionTitle("Modo")
         FlowRow {
-            Chip("Datos reales", !parche, "modo-datos", icon = R.drawable.i_datos) { game.options = o.copy(mode = Mode.DATOS) }
-            Chip("Nuestro parche", parche, "modo-parche", icon = R.drawable.i_parche) { game.options = o.copy(mode = Mode.PARCHE) }
+            Chip("Datos reales", !parche, "modo-datos", icon = R.drawable.i_datos) { focus.clearFocus(); game.options = o.copy(mode = Mode.DATOS) }
+            Chip("Nuestro parche", parche, "modo-parche", icon = R.drawable.i_parche) { focus.clearFocus(); game.options = o.copy(mode = Mode.PARCHE) }
         }
         Soft(
             if (parche) "Cada uno responde sí o no en secreto y adivina cuántos dijeron que sí. Mínimo 3; mejor con 4 o más."
@@ -152,11 +154,12 @@ fun SetupScreen(game: Game) {
         )
 
         SectionTitle("Preguntas")
-        FlowRow { Options.COUNTS.forEach { n -> Chip("$n", o.count == n, "preguntas-$n") { game.options = o.copy(count = n) } } }
+        FlowRow { Options.COUNTS.forEach { n -> Chip("$n", o.count == n, "preguntas-$n") { focus.clearFocus(); game.options = o.copy(count = n) } } }
 
         if (parche) {
             Spacer(Modifier.height(10.dp))
             SwitchRow("Picantes", "Exes, tusas y secretos. Para adultos.", o.spicy, "picante", R.drawable.i_fuego) { game.options = o.copy(spicy = it) }
+            OwnQuestions(game)
         } else {
             SectionTitle("De dónde")
             FlowRow {
@@ -166,8 +169,13 @@ fun SetupScreen(game: Game) {
                 }
             }
             SectionTitle("Categorías")
+            val cats = game.datos.filter { it.scope !in o.scopesOff }.groupingBy { it.cat }.eachCount()
+            Row {
+                GhostChip("Todas", "cats-todas") { game.options = o.copy(catsOff = emptySet()) }
+                GhostChip("Ninguna", "cats-ninguna") { game.options = o.copy(catsOff = Bank.cats) }
+            }
             FlowRow {
-                game.datos.filter { it.scope !in o.scopesOff }.groupingBy { it.cat }.eachCount().forEach { (cat, n) ->
+                cats.forEach { (cat, n) ->
                     val on = cat !in o.catsOff
                     Chip("$cat ($n)", on, "cat-$cat", icon = categoryIcon(cat)) {
                         game.options = o.copy(catsOff = if (on) o.catsOff + cat else o.catsOff - cat)
@@ -183,6 +191,44 @@ fun SetupScreen(game: Game) {
             }
         }
         SwitchRow("Sonidos", "", game.sound, "sonido", R.drawable.i_sonido) { game.sound = it; game.saveConfig() }
+    }
+}
+
+@Composable
+private fun GhostChip(text: String, tag: String, onClick: () -> Unit) {
+    Text(text, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 8.dp, bottom = 8.dp).clip(RoundedCornerShape(12.dp))
+        .border(2.dp, Ink, RoundedCornerShape(12.dp)).clickable(onClick = onClick).testTag(tag).padding(horizontal = 16.dp, vertical = 12.dp))
+}
+
+/** Las preguntas que escribe el grupo para "Nuestro parche". */
+@Composable
+private fun OwnQuestions(game: Game) {
+    val o = game.options
+    var text by remember { mutableStateOf("") }
+    fun add() { if (game.addOwn(text)) text = "" }
+    SectionTitle("Preguntas propias")
+    Soft("Que se respondan con sí o no. Por ejemplo: ¿Has llegado tarde a un paseo de este grupo?", Modifier.padding(bottom = 8.dp))
+    OutlinedTextField(
+        value = text, onValueChange = { text = it.take(Question.MAX_OWN) }, placeholder = { Text("Escriban su pregunta") }, maxLines = 4,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { add() }),
+        colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Paper, unfocusedContainerColor = Paper, disabledContainerColor = Shade),
+        shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().testTag("propia"),
+    )
+    Spacer(Modifier.height(8.dp))
+    GhostButton("Agregar pregunta", "agregar-propia") { add() }
+    if (game.own.isNotEmpty()) {
+        Spacer(Modifier.height(8.dp))
+        Card {
+            game.own.forEachIndexed { i, q ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(q.text, Modifier.weight(1f).padding(vertical = 6.dp), fontSize = 16.sp, lineHeight = 21.sp)
+                    IconAction(R.drawable.i_quitar, "Borrar esta pregunta", "borrar-propia-$i") { game.removeOwn(q) }
+                }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        SwitchRow("Jugar solo con las nuestras", "", o.onlyOwn, "solo-propias", R.drawable.i_lapiz) { game.options = game.options.copy(onlyOwn = it) }
     }
 }
 
@@ -204,9 +250,15 @@ private fun Progress(m: Match, number: Int, cat: String) {
 fun QuestionScreen(game: Game) {
     game.tick
     val m = remember { game.match } ?: return
-    val q = remember { m.question }
+    var q by remember { mutableStateOf(m.question) }
+    var canSkip by remember { mutableStateOf(game.canSkip()) }
     val number = remember { m.index + 1 }
-    Page(bottom = { BigButton("Ya la leímos todos", "listos") { game.screen = Screen.PASS } }) {
+    Page(bottom = {
+        BigButton("Ya la leímos todos", "listos") { game.screen = Screen.PASS }
+        if (canSkip) TextButton(onClick = { game.skip(); q = m.question; canSkip = false }, modifier = Modifier.fillMaxWidth().testTag("cambiar")) {
+            Text("Cambiar la pregunta (una vez por partida)", color = InkSoft)
+        }
+    }) {
         Progress(m, number, q.cat)
         Spacer(Modifier.height(24.dp))
         Text(q.text, fontSize = 36.sp, lineHeight = 43.sp, fontFamily = Display, modifier = Modifier.testTag("pregunta"))
@@ -437,6 +489,22 @@ fun EndScreen(game: Game) {
             Text(joinNames(w.map { m.players[it] }), fontSize = 44.sp, lineHeight = 48.sp, fontFamily = Display, color = Red, modifier = Modifier.testTag("ganador"))
             Spacer(Modifier.height(14.dp))
             Standings(m)
+            val awards = remember { m.awards() }
+            if (awards.isNotEmpty()) {
+                SectionTitle("Premios")
+                Card {
+                    awards.forEach { a ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("premio"), verticalAlignment = Alignment.CenterVertically) {
+                            Icono(R.drawable.i_premio, Red, 30)
+                            Column(Modifier.padding(start = 12.dp)) {
+                                Text(a.title, fontSize = 18.sp, fontFamily = Display)
+                                Text(joinNames(a.players.map { m.players[it] }), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                Soft(a.detail)
+                            }
+                        }
+                    }
+                }
+            }
             SectionTitle("Las respuestas")
             Card {
                 m.history.forEachIndexed { i, r ->

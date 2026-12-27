@@ -134,6 +134,7 @@ fun categoryIcon(cat: String): Int = when (cat) {
     "Extraterrestres" -> R.drawable.i_ovni
     "Peleas" -> R.drawable.i_golpe
     "Picante" -> R.drawable.i_fuego
+    "Propia" -> R.drawable.i_lapiz
     "Suave" -> R.drawable.i_parche
     else -> R.drawable.i_datos
 }
@@ -149,6 +150,15 @@ fun Chip(text: String, selected: Boolean, tag: String, modifier: Modifier = Modi
         if (icon != null) Icono(icon, tint)
         Text(text, Modifier.padding(start = if (icon != null) 8.dp else 0.dp), color = tint, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
     }
+}
+
+/** Botón pequeño con solo un ícono. */
+@Composable
+fun IconAction(@DrawableRes icon: Int, desc: String, tag: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = desc }.testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) { Icono(icon, if (enabled) Ink else InkSoft.copy(alpha = 0.3f)) }
 }
 
 @Composable

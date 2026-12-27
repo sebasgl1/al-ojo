@@ -19,7 +19,25 @@ data class Question(
     val percent: Double = 0.0,
     val source: Source? = null,
     val spicy: Boolean = false,
-)
+    /** Preguntas con el mismo grupo se dan pistas entre ellas y no salen en la misma partida. */
+    val group: String = "",
+) {
+    val own get() = id.startsWith(OWN)
+
+    companion object {
+        private const val OWN = "propia:"
+        const val MAX_OWN = 140
+
+        /** Pregunta escrita por el grupo. El texto va en el id, así una partida guardada no depende de la lista. */
+        fun own(text: String): Question {
+            var t = text.trim().replace(Regex("\\s+"), " ").trim('¿', '?', ' ').take(MAX_OWN)
+            t = t.replaceFirstChar { it.uppercase() }
+            return Question("$OWN¿$t?", "¿$t?", "Propia")
+        }
+
+        fun ownFromId(id: String) = if (id.startsWith(OWN)) Question(id, id.removePrefix(OWN), "Propia") else null
+    }
+}
 
 data class Options(
     val players: List<String> = emptyList(),
@@ -29,10 +47,12 @@ data class Options(
     val catsOff: Set<String> = emptySet(),
     val scopesOff: Set<String> = emptySet(),
     val spicy: Boolean = false,
+    /** En "Nuestro parche", jugar solo con las preguntas que escribió el grupo. */
+    val onlyOwn: Boolean = false,
 ) {
     fun allows(q: Question) = when (mode) {
         Mode.DATOS -> q.cat !in catsOff && q.scope !in scopesOff
-        Mode.PARCHE -> spicy || !q.spicy
+        Mode.PARCHE -> q.own || (!onlyOwn && (spicy || !q.spicy))
     }
     val minPlayers get() = if (mode == Mode.PARCHE) 3 else 2
     companion object {
@@ -75,6 +95,9 @@ data class Round(val question: Question, val real: Int, val max: Int, val guesse
     fun closest(player: Int) = abs(guesses[player] - real) == best
 }
 
+/** Un premio del final, para que haya de qué reírse aunque no se gane. */
+data class Award(val title: String, val players: List<Int>, val detail: String)
+
 data class Standing(val player: Int, val rank: Int, val points: Int)
 
 /**
@@ -93,7 +116,12 @@ fun badgeLabels(names: List<String>): List<String> {
 }
 
 /** Una partida. No depende de Android. */
-class Match(val options: Options, val questions: List<Question>) {
+class Match(val options: Options, questions: List<Question>, skipped: Boolean = false) {
+    private val list = questions.toMutableList()
+    val questions: List<Question> get() = list
+    /** Ya gastaron el cambio de pregunta (uno por partida). */
+    var skipped = skipped
+        private set
     val players = options.players
     val badges = badgeLabels(players)
     val history = mutableListOf<Round>()
@@ -111,6 +139,14 @@ class Match(val options: Options, val questions: List<Question>) {
     val answered get() = guesses.size
     /** A quién le toca. Cada pregunta empieza una persona distinta. */
     val player get() = (index + answered) % players.size
+
+    /** Cambia la pregunta actual por [q]. Solo una vez por partida y antes de que alguien responda. */
+    fun skip(q: Question): Boolean {
+        if (skipped || over || answered > 0) return false
+        list[index] = q
+        skipped = true
+        return true
+    }
 
     /** Guarda la respuesta del jugador en turno. Devuelve el resultado cuando responde el último. */
     fun submit(guess: Int, saidYes: Boolean? = null): Round? {
@@ -139,10 +175,26 @@ class Match(val options: Options, val questions: List<Question>) {
 
     val winners get() = standings().filter { it.rank == 1 }.map { it.player }
 
+    /** Premios del final. Uno solo se da si queda en una persona, o en dos empatadas. */
+    fun awards(): List<Award> {
+        if (history.isEmpty()) return emptyList()
+        val parche = options.mode == Mode.PARCHE
+        val miss = players.indices.map { p -> history.map { abs(it.guesses[p] - it.real) }.average() }
+        val lean = players.indices.map { p -> history.map { it.guesses[p] - it.real }.average() }
+        fun who(v: Double, of: List<Double>) = players.indices.filter { abs(of[it] - v) < 1e-9 }
+        fun num(v: Double) = if (parche) String.format(java.util.Locale("es", "CO"), "%.1f", v) else "${v.roundToInt()} %"
+        val floor = if (parche) 0.2 else 1.0
+        val out = mutableListOf<Award>()
+        out += Award("Mejor puntería", who(miss.min(), miss), if (miss.min() < 1e-9) "No falló ni una" else "En promedio, a ${num(miss.min())} del dato")
+        if (lean.max() >= floor) out += Award(if (parche) "Piensa mal y acertarás" else "Premio a la exageración", who(lean.max(), lean), "En promedio se pasó en ${num(lean.max())}")
+        if (lean.min() <= -floor) out += Award(if (parche) "Premio a la inocencia" else "Premio a la desconfianza", who(lean.min(), lean), "En promedio le faltó ${num(-lean.min())}")
+        return out.filter { it.players.size <= 2 && it.players.size < players.size }
+    }
+
     companion object {
         /**
          * Escoge las preguntas: primero las que nunca han salido, repartidas parejo entre Colombia y otros países
-         * y entre categorías; si ya salieron todas, vuelven las que salieron hace más tiempo. Luego las ordena para
+         * y entre categorías, y sin juntar las que se dan pistas entre ellas (mismo grupo); si ya salieron todas, vuelven las que salieron hace más tiempo. Luego las ordena para
          * que no queden dos seguidas de la misma categoría, si se puede.
          */
         fun pick(bank: List<Question>, o: Options, seen: Map<String, Long>, rnd: Random = Random.Default): List<Question> {
@@ -150,6 +202,7 @@ class Match(val options: Options, val questions: List<Question>) {
             val chosen = mutableListOf<Question>()
             while (chosen.size < o.count && rest.isNotEmpty()) {
                 val next = rest.minWith(compareBy(
+                    { q -> q.group.isNotEmpty() && chosen.any { it.group == q.group } },
                     { it.id in seen },
                     { q -> chosen.count { it.scope == q.scope } },
                     { seen[it.id] ?: 0L },
@@ -168,6 +221,18 @@ class Match(val options: Options, val questions: List<Question>) {
                 pool -= next
             }
             return out
+        }
+
+        /** Reemplazo para la pregunta actual de [m]: del mismo origen si se puede, sin repetir ni juntar parecidas. */
+        fun replacement(bank: List<Question>, m: Match, seen: Map<String, Long>, rnd: Random = Random.Default): Question? {
+            val others = m.questions.filterIndexed { i, _ -> i != m.index }
+            val ids = m.questions.map { it.id }.toSet()
+            return bank.filter { m.options.allows(it) && it.id !in ids }.shuffled(rnd).minWithOrNull(compareBy(
+                { q -> q.group.isNotEmpty() && others.any { it.group == q.group } },
+                { it.id in seen },
+                { it.scope != m.question.scope },
+                { seen[it.id] ?: 0L },
+            ))
         }
     }
 }

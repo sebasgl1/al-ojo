@@ -23,7 +23,7 @@ Juego de grupo para Android: adivina qué porcentaje de la gente hace, cree o co
 
 ## Modo "Nuestro parche"
 
-Cada uno responde en secreto sí o no a una pregunta, y luego todos adivinan cuántos del grupo dijeron que sí. La app solo muestra el total, nunca quién dijo qué, pero en grupos pequeños puede ser fácil deducirlo. Cada persona de diferencia resta 25 puntos. Mínimo 3 jugadores; mejor con 4 o más. Las preguntas picantes vienen apagadas.
+Cada uno responde en secreto sí o no a una pregunta, y luego todos adivinan cuántos del grupo dijeron que sí. La app solo muestra el total, nunca quién dijo qué, pero en grupos pequeños puede ser fácil deducirlo. Cada persona de diferencia resta 25 puntos. Mínimo 3 jugadores; mejor con 4 o más. Las preguntas picantes vienen apagadas, y el grupo puede escribir las suyas.
 
 ## Las preguntas
 
@@ -37,6 +37,7 @@ Las de datos reales están en [`preguntas.json`](app/src/main/assets/preguntas.j
 | `q` | Pregunta |
 | `p` | Porcentaje real |
 | `f` | Clave de la fuente, definida en `fuentes` |
+| `tema` | Opcional: preguntas parecidas, que no salen juntas en una partida |
 
 En `fuentes`, `tipo` indica si el dato se leyó en el sitio de quien hizo la encuesta (`original`) o en un medio que la cita (`prensa`).
 

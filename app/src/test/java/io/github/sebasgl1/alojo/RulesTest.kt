@@ -30,6 +30,52 @@ class RulesTest {
         assertEquals(10, badgeLabels(muchos).toSet().size)
     }
 
+    @Test fun parecidasNoSalenJuntas() {
+        repeat(200) { seed ->
+            val a = Match.pick(datos, Options(three, 10), emptyMap(), Random(seed)).map { it.group }.filter { it.isNotEmpty() }
+            assertEquals(a.size, a.toSet().size)
+        }
+    }
+
+    @Test fun cambiarPregunta() {
+        val o = Options(three, 5)
+        repeat(50) { seed ->
+            val m = Match(o, Match.pick(datos, o, emptyMap(), Random(seed)))
+            val q = Match.replacement(datos, m, emptyMap(), Random(seed))!!
+            assertTrue(q.scope == m.question.scope && m.questions.none { it.id == q.id })
+            assertTrue(m.skip(q))
+            assertEquals(q, m.question)
+            assertEquals(5, m.questions.size)
+            assertTrue(!m.skip(q))   // solo una vez
+        }
+        val m = Match(o, Match.pick(datos, o, emptyMap()))
+        m.submit(10)
+        assertTrue(!m.skip(datos.first()))   // ya respondieron
+    }
+
+    @Test fun preguntasPropias() {
+        val q = Question.own("  has   llegado tarde? ")
+        assertEquals("¿Has llegado tarde?", q.text)
+        assertEquals(q, Question.ownFromId(q.id))
+        assertNull(Question.ownFromId("co01"))
+        val o = Options(three, 5, Mode.PARCHE, onlyOwn = true)
+        assertEquals(listOf(q), Match.pick(listOf(q) + parche, o, emptyMap()))
+        assertTrue(q in Match.pick(listOf(q) + parche, o.copy(onlyOwn = false), emptyMap()))   // las propias entran a la mezcla
+    }
+
+    @Test fun premios() {
+        val o = Options(three, 5)
+        val m = Match(o, Match.pick(datos, o, emptyMap(), Random(3)))
+        while (!m.over) {
+            val real = m.question.percent.roundToInt()
+            repeat(3) { m.submit(when (m.player) { 0 -> real; 1 -> minOf(100, real + 20); else -> maxOf(0, real - 20) }) }
+        }
+        assertEquals(listOf(listOf(0), listOf(1), listOf(2)), m.awards().map { it.players })
+        val igual = Match(o, m.questions)
+        while (!igual.over) igual.submit(40)
+        assertTrue(igual.awards().isEmpty())   // si todos empatan no hay premio
+    }
+
     @Test fun mezclaPareja() {
         repeat(30) { seed ->
             val o = Options(three, 10)

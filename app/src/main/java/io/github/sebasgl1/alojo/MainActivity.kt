@@ -128,8 +128,11 @@ fun App(game: Game, fx: SoundFx) {
     if (askQuit) AlertDialog(
         onDismissRequest = { askQuit = false },
         title = { Text("¿Salir de la partida?") },
-        text = { Text("Se pierden los puntos que llevan.") },
+        text = { Text("Pueden guardarla y seguir después desde el inicio, o abandonarla y perder los puntos.") },
         confirmButton = { TextButton(onClick = { askQuit = false }, modifier = Modifier.testTag("seguir")) { Text("Seguir jugando") } },
-        dismissButton = { TextButton(onClick = { askQuit = false; game.quit() }, modifier = Modifier.testTag("salir")) { Text("Salir", color = Red) } },
+        dismissButton = {
+            TextButton(onClick = { askQuit = false; game.quit() }, modifier = Modifier.testTag("salir")) { Text("Abandonar", color = Red) }
+            TextButton(onClick = { askQuit = false; game.pause() }, modifier = Modifier.testTag("guardar-salir")) { Text("Guardar y salir") }
+        },
     )
 }
