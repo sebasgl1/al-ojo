@@ -256,7 +256,7 @@ fun QuestionScreen(game: Game) {
     Page(bottom = {
         BigButton("Ya la leímos todos", "listos") { game.screen = Screen.PASS }
         if (canSkip) TextButton(onClick = { game.skip(); q = m.question; canSkip = false }, modifier = Modifier.fillMaxWidth().testTag("cambiar")) {
-            Text("Cambiar la pregunta (una vez por partida)", color = InkSoft)
+            Text("Cambiar la pregunta (solo una vez)", color = InkSoft, textAlign = TextAlign.Center)
         }
     }) {
         Progress(m, number, q.cat)
@@ -446,8 +446,11 @@ private fun RoundTable(m: Match, r: Round, final: Boolean) {
                         fontWeight = if (r.closest(p)) FontWeight.Bold else FontWeight.Normal)
                     Soft("${r.guesses[p]}" + (if (parche) "" else " %") + if (r.exact(p)) ", exacto" else ", por ${abs(r.guesses[p] - r.real)}")
                 }
-                Text("+${r.points[p]}", fontSize = 18.sp, fontFamily = Display, color = if (r.points[p] > 0) Red else InkSoft)
-                if (!final) Text("${s.points}", Modifier.width(62.dp), fontSize = 21.sp, fontFamily = Display, textAlign = TextAlign.End)
+                // El total y, debajo, lo que sumó en esta pregunta
+                Column(horizontalAlignment = Alignment.End) {
+                    if (!final) Text("${s.points}", fontSize = 21.sp, fontFamily = Display)
+                    Text("+${r.points[p]}", fontSize = if (final) 20.sp else 15.sp, fontFamily = Display, color = if (r.points[p] > 0) Red else InkSoft)
+                }
             }
         }
     }

@@ -3,6 +3,11 @@ name: Compilar APK
 # Solo a mano (pestaña Actions > Run workflow): subir código no compila nada.
 on:
   workflow_dispatch:
+    inputs:
+      solo_pruebas:
+        description: Solo probar, sin publicar versión
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -60,6 +65,7 @@ jobs:
             echo "Sin cierres de la app"
 
       - name: Preparar APK para descargar
+        if: ${{ !inputs.solo_pruebas }}
         run: |
           VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
@@ -68,6 +74,7 @@ jobs:
 
       # Parches para que la app se actualice descargando solo lo que cambió
       - name: Parches de actualización
+        if: ${{ !inputs.solo_pruebas }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -75,6 +82,7 @@ jobs:
           python3 .github/scripts/make_update.py
 
       - uses: softprops/action-gh-release@v2
+        if: ${{ !inputs.solo_pruebas }}
         with:
           tag_name: v${{ env.VERSION }}
           name: Al ojo ${{ env.VERSION }}

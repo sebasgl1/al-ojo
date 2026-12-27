@@ -74,6 +74,8 @@ class FlowTest {
                 wait("solo-propias")
             } else {
                 tap("pantalla-NOCHE")
+                photo("00-noche")
+                Log.i("FOTO", "NOCHE tras el toque: ${Look.night}")
                 tap("cats-ninguna"); tap("cat-Baño"); tap("cat-Comida")
                 photo("02-categorias")
                 tap("cats-todas")
