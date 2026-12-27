@@ -135,6 +135,19 @@ class RulesTest {
         assertTrue(datos.filter { it.gossip }.all { it.text.startsWith("Según") })   // la pregunta dice quién preguntó
     }
 
+    @Test fun soloPicantes() {
+        val o = Options(three, 10, spicy = true, onlySpicy = true)
+        for (bank in listOf(datos, genero, datos.filter { it.personal.isNotEmpty() })) {
+            val a = Match.pick(bank, o, emptyMap())
+            assertEquals(10, a.size); assertTrue(a.all { it.spicy })
+        }
+        val p = o.copy(mode = Mode.PARCHE)
+        assertTrue(Match.pick(parche, p, emptyMap()).let { a -> a.size == 10 && a.all { it.spicy } })
+        assertTrue(p.allows(Question.own("has llegado tarde")))   // las que escribe el grupo siempre entran
+        assertTrue(datos.any { !it.spicy && o.copy(onlySpicy = false).allows(it) })
+        assertTrue(datos.none { it.spicy && o.copy(spicy = false).allows(it) })
+    }
+
     @Test fun mezclaPareja() {
         repeat(30) { seed ->
             val o = Options(three, 10)

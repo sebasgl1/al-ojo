@@ -66,18 +66,22 @@ data class Options(
     val catsOff: Set<String> = emptySet(),
     val scopesOff: Set<String> = emptySet(),
     val spicy: Boolean = false,
+    /** Jugar solo con picantes (con [spicy] encendido). En "Nuestro parche" también entran las que escribió el grupo. */
+    val onlySpicy: Boolean = false,
     /** En "Nuestro parche", jugar solo con las preguntas que escribió el grupo. */
     val onlyOwn: Boolean = false,
     /** Incluir los datos chismosos (encuestas de apps y de redes). */
     val gossip: Boolean = true,
 ) {
     fun allows(q: Question) = when (mode) {
-        Mode.PARCHE -> q.own || (!onlyOwn && (spicy || !q.spicy))
+        Mode.PARCHE -> q.own || (!onlyOwn && heat(q))
         else -> inTone(q) && q.cat !in catsOff
     }
 
+    private fun heat(q: Question) = if (q.spicy) spicy else !(spicy && onlySpicy)
+
     /** Pasa los filtros de origen, picantes y chismes (sin mirar la categoría). */
-    fun inTone(q: Question) = q.scope !in scopesOff && (spicy || !q.spicy) && (gossip || !q.gossip)
+    fun inTone(q: Question) = q.scope !in scopesOff && heat(q) && (gossip || !q.gossip)
 
     /** Donde se responde en secreto hacen falta 3, o se sabría qué dijo el otro. */
     val minPlayers get() = if (mode.asksYes) 3 else 2

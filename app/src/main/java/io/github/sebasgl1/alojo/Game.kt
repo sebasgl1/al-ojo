@@ -204,12 +204,12 @@ class Game(ctx: Context) {
 
     private fun optionsJson(o: Options) = JSONObject().put("players", JSONArray(o.players)).put("count", o.count)
         .put("mode", o.mode.name).put("catsOff", JSONArray(o.catsOff.toList())).put("scopesOff", JSONArray(o.scopesOff.toList()))
-        .put("spicy", o.spicy).put("onlyOwn", o.onlyOwn).put("gossip", o.gossip)
+        .put("spicy", o.spicy).put("onlySpicy", o.onlySpicy).put("onlyOwn", o.onlyOwn).put("gossip", o.gossip)
 
     private fun optionsOf(j: JSONObject) = Options(
         players = strings(j.getJSONArray("players")), count = j.getInt("count"), mode = Mode.valueOf(j.getString("mode")),
         catsOff = strings(j.getJSONArray("catsOff")).toSet(), scopesOff = strings(j.getJSONArray("scopesOff")).toSet(),
-        spicy = j.getBoolean("spicy"), onlyOwn = j.optBoolean("onlyOwn"), gossip = j.optBoolean("gossip", true),
+        spicy = j.getBoolean("spicy"), onlySpicy = j.optBoolean("onlySpicy"), onlyOwn = j.optBoolean("onlyOwn"), gossip = j.optBoolean("gossip", true),
     )
 
     private fun strings(a: JSONArray) = (0 until a.length()).map { a.getString(it) }

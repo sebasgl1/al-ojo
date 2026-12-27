@@ -60,6 +60,24 @@
     {"id": "pi09", "q": "¿Has mentido sobre con quién estabas anoche o el fin de semana pasado?", "picante": true},
     {"id": "pi10", "q": "¿Te ha gustado alguien de este parche alguna vez?", "picante": true},
     {"id": "pi11", "q": "¿Has fingido que te gustó un regalo de tu pareja?", "picante": true},
-    {"id": "pi12", "q": "¿Has creado o usado un perfil falso para mirar a alguien?", "picante": true}
+    {"id": "pi12", "q": "¿Has creado o usado un perfil falso para mirar a alguien?", "picante": true},
+    {"id": "pi13", "q": "¿Has tenido sexo en la primera cita?", "picante": true},
+    {"id": "pi14", "q": "¿Has mandado una foto tuya sin ropa?", "picante": true},
+    {"id": "pi15", "q": "¿Has estado con alguien y a la mañana siguiente quisiste salir corriendo?", "picante": true},
+    {"id": "pi16", "q": "¿Has fingido un orgasmo?", "picante": true},
+    {"id": "pi17", "q": "¿Has soñado algo subido de tono con alguien de este parche?", "picante": true},
+    {"id": "pi18", "q": "¿Has estado con alguien del trabajo o de la universidad?", "picante": true},
+    {"id": "pi19", "q": "¿Te han pillado en pleno acto?", "picante": true},
+    {"id": "pi20", "q": "¿Lo has hecho en un carro?", "picante": true},
+    {"id": "pi21", "q": "¿Lo has hecho en la casa de tus papás con ellos adentro?", "picante": true},
+    {"id": "pi22", "q": "¿Has tenido un amigo o una amiga con derechos?", "picante": true},
+    {"id": "pi23", "q": "¿Has comprado un juguete para adultos?", "picante": true},
+    {"id": "pi24", "q": "¿Has mandado un mensaje subido de tono a la persona equivocada?", "picante": true},
+    {"id": "pi25", "q": "¿Has llegado a un motel y te ha tocado esperar habitación?", "picante": true},
+    {"id": "pi26", "q": "¿Has dicho el nombre de otra persona en el peor momento?", "picante": true},
+    {"id": "pi27", "q": "¿Has inventado una excusa para no hacerlo?", "picante": true},
+    {"id": "pi28", "q": "¿Le has contado a un amigo o una amiga detalles íntimos de tu pareja?", "picante": true},
+    {"id": "pi29", "q": "¿Harías un trío?", "picante": true},
+    {"id": "pi30", "q": "¿Has mirado el perfil del ex de tu pareja?", "picante": true}
   ]
 }

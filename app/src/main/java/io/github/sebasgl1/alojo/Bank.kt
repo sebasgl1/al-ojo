@@ -9,13 +9,13 @@ object Bank {
 
     /** Categorías que tienen ícono dibujado (ver categoryIcon en Ui.kt). */
     val cats = setOf(
-        "Amor", "Exes", "Infidelidad", "Citas", "En pareja", "Plata y pareja",
+        "Amor", "Exes", "Infidelidad", "Citas", "En pareja", "Plata y pareja", "En la cama",
         "Hogar", "Tecnología", "Cultura", "Vida diaria", "Comida", "Mentiras", "Baño", "Sueño", "Miedos",
         "Supersticiones", "Paranormal", "Extraterrestres", "Peleas",
     )
 
     /** El paquete "Amor y desamor". */
-    val love = setOf("Amor", "Exes", "Infidelidad", "Citas", "En pareja", "Plata y pareja")
+    val love = setOf("Amor", "Exes", "Infidelidad", "Citas", "En pareja", "Plata y pareja", "En la cama")
 
     fun datos(json: String) = read(json, "preguntas")
 

@@ -76,7 +76,7 @@ class FlowTest {
             } else if (mode != Mode.DATOS) {
                 tap("modo-$mode")
                 photo("02-modos")
-                tap("picante"); tap("cats-amor")
+                tap(if (mode == Mode.GENERO) "picante-solo" else "picante"); tap("cats-amor")
             } else {
                 tap("pantalla-NOCHE")
                 photo("00-noche")

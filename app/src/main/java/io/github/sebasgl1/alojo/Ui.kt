@@ -138,7 +138,7 @@ fun categoryIcon(cat: String): Int = when (cat) {
     "Paranormal" -> R.drawable.i_fantasma
     "Extraterrestres" -> R.drawable.i_ovni
     "Peleas" -> R.drawable.i_golpe
-    "Picante" -> R.drawable.i_fuego
+    "Picante", "En la cama" -> R.drawable.i_fuego
     "Propia" -> R.drawable.i_lapiz
     "Suave" -> R.drawable.i_parche
     else -> R.drawable.i_datos

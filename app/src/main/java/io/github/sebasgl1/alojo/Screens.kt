@@ -158,8 +158,14 @@ fun SetupScreen(game: Game) {
         SectionTitle("Preguntas")
         FlowRow { Options.COUNTS.forEach { n -> Chip("$n", o.count == n, "preguntas-$n") { focus.clearFocus(); game.options = o.copy(count = n) } } }
 
+        SectionTitle("Picantes")
+        Soft("Sexo, infidelidades y secretos. Para adultos.", Modifier.padding(bottom = 8.dp))
+        FlowRow {
+            Chip("Sin picantes", !o.spicy, "picante-no") { focus.clearFocus(); game.options = o.copy(spicy = false, onlySpicy = false) }
+            Chip("Mezcladas", o.spicy && !o.onlySpicy, "picante") { focus.clearFocus(); game.options = o.copy(spicy = true, onlySpicy = false) }
+            Chip("Solo picantes", o.spicy && o.onlySpicy, "picante-solo", icon = R.drawable.i_fuego) { focus.clearFocus(); game.options = o.copy(spicy = true, onlySpicy = true) }
+        }
         Spacer(Modifier.height(10.dp))
-        SwitchRow("Picantes", "Exes, infidelidades y secretos. Para adultos.", o.spicy, "picante", R.drawable.i_fuego) { game.options = o.copy(spicy = it) }
         if (parche) OwnQuestions(game)
         else {
             SwitchRow("Datos chismosos", "Encuestas de apps y redes: divertidas, pero poco confiables.", o.gossip, "chismes", R.drawable.i_chisme) { game.options = o.copy(gossip = it) }
