@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- El signo %: los dos círculos son ojos -->
-    <path android:strokeColor="#FFD92B26" android:strokeWidth="7" android:strokeLineCap="round" android:pathData="M69,31 L39,77" />
-    <path android:fillColor="#FFFFFFFF" android:strokeColor="#FF141D57" android:strokeWidth="4.5" android:pathData="M30,42 a12,12 0 1,1 24,0 a12,12 0 1,1 -24,0 Z" />
-    <path android:fillColor="#FFFFFFFF" android:strokeColor="#FF141D57" android:strokeWidth="4.5" android:pathData="M54,66 a12,12 0 1,1 24,0 a12,12 0 1,1 -24,0 Z" />
-    <path android:fillColor="#FF141D57" android:pathData="M41,42 a5,5 0 1,1 10,0 a5,5 0 1,1 -10,0 Z" />
-    <path android:fillColor="#FF141D57" android:pathData="M65,66 a5,5 0 1,1 10,0 a5,5 0 1,1 -10,0 Z" />
+    <!-- El signo %: los dos círculos son ojos. Mismas proporciones que Eyes() en Ui.kt, con 49 de alto -->
+    <path android:strokeColor="#FFD92B26" android:strokeWidth="5.88" android:strokeLineCap="round" android:pathData="M67.23,32.44 L40.77,75.56" />
+    <path android:fillColor="#FFFFFFFF" android:strokeColor="#FF141D57" android:strokeWidth="2.69" android:pathData="M25.09,45.18 a11.27,11.27 0 1,1 22.54,0 a11.27,11.27 0 1,1 -22.54,0 Z" />
+    <path android:fillColor="#FFFFFFFF" android:strokeColor="#FF141D57" android:strokeWidth="2.69" android:pathData="M60.37,62.82 a11.27,11.27 0 1,1 22.54,0 a11.27,11.27 0 1,1 -22.54,0 Z" />
+    <path android:fillColor="#FF141D57" android:pathData="M33.43,45.18 a4.73,4.73 0 1,1 9.47,0 a4.73,4.73 0 1,1 -9.47,0 Z" />
+    <path android:fillColor="#FF141D57" android:pathData="M68.71,62.82 a4.73,4.73 0 1,1 9.47,0 a4.73,4.73 0 1,1 -9.47,0 Z" />
 </vector>
